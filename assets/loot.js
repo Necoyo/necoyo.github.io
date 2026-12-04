@@ -1,10 +1,12 @@
 "use strict";
 
 const sprays = [
-  ["duck", "Payload Duck"], ["banana", "Peel for Support"],
-  ["octopus", "Eight-Armed Carry"], ["cheese", "Cheese Strat"],
-  ["ufo", "Space Created"], ["flamingo", "One-Legged Stand"]
-].map(([id, name]) => ({ name, kind: "Spray", art: "/assets/loot/" + id + ".svg" }));
+  ["reinhardt_cute", "Reinhardt", "Cute"], ["roadhog_cute", "Roadhog", "Cute"],
+  ["wrecking_ball_cute", "Wrecking Ball", "Cute"], ["winston_cute", "Winston", "Cute"],
+  ["torbjorn_pixel", "Torbjörn", "Pixel"], ["zenyatta_pixel", "Zenyatta", "Pixel"]
+].map(([file, hero, spray]) => ({
+  name: hero + " · " + spray, kind: "Spray", art: "/assets/loot/" + file + ".webp"
+}));
 const legendary = { name: "Beachhardt", kind: "Legendary Reinhardt skin · Borat swimsuit", art: null };
 
 function randomBelow(limit) {
@@ -42,7 +44,31 @@ function inspect(item) {
   byId("inspect").showModal();
 }
 
-openBox.addEventListener("click", () => {
+const film = byId("opening-film");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+film.pause();
+
+function playOpening() {
+  if (reducedMotion.matches || film.error) return Promise.resolve();
+  return new Promise(resolve => {
+    // A stalled or unsupported video must never hold a rolled reward hostage.
+    const timeout = setTimeout(finish, 5500);
+    function finish() {
+      clearTimeout(timeout);
+      film.removeEventListener("ended", finish);
+      film.removeEventListener("error", finish);
+      film.pause();
+      resolve();
+    }
+    film.addEventListener("ended", finish, {once:true});
+    film.addEventListener("error", finish, {once:true});
+    film.currentTime = Number.isFinite(film.duration) ? film.duration * 0.30 : 0;
+    film.play().catch(finish);
+  });
+}
+
+openBox.addEventListener("click", async () => {
+  if (openBox.disabled) return;
   openBox.disabled = true;
   const items = drawBox();
   const buttons = items.map((item, index) => {
@@ -50,7 +76,7 @@ openBox.addEventListener("click", () => {
     button.className = item === legendary ? "drop legendary" : "drop";
     button.disabled = true;
     button.style.setProperty("--delay", index * 0.1 + "s");
-    button.style.setProperty("--travel", (1.5 - index) * 100 + "%");
+
     const art = item.art ? new Image() : document.createElement("span");
     if (item.art) {
       art.src = item.art;
@@ -71,16 +97,19 @@ openBox.addEventListener("click", () => {
   byId("drops").replaceChildren(...buttons);
   vault.dataset.state = "opening";
   byId("announcement").textContent = "Opening loot box.";
+  await playOpening();
+  vault.dataset.state = "landing";
   setTimeout(() => {
     vault.dataset.state = "revealed";
     buttons.forEach(button => { button.disabled = false; });
     openBox.disabled = false;
-    openBox.textContent = "Open another box";
+    openBox.firstElementChild.textContent = "Open another box";
+    if (document.activeElement === document.body) buttons[0].focus({preventScroll: true});
     const skinIndex = items.indexOf(legendary);
     if (skinIndex >= 0) {
       buttons[skinIndex].focus({preventScroll: true});
       inspect(legendary);
     }
     byId("announcement").textContent = "Revealed " + items.map(item => item.name).join(", ") + ". Select an item to inspect it.";
-  }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1850);
+  }, reducedMotion.matches ? 0 : 920);
 });
