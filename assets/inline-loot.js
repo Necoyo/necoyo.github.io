@@ -1,0 +1,226 @@
+const sprays = [
+  ["reinhardt_cute","Reinhardt · Cute"], ["roadhog_cute","Roadhog · Cute"],
+  ["wrecking_ball_cute","Wrecking Ball · Cute"], ["winston_cute","Winston · Cute"],
+  ["torbjorn_pixel","Torbjörn · Pixel"], ["zenyatta_pixel","Zenyatta · Pixel"]
+].map(([file,name]) => ({name,kind:"Spray",rarity:"common",art:"/assets/loot/" + file + ".webp"}));
+const rareIcons = ["Pachimari","Training Bot","Ramen","Happy Squid"].map(name => ({
+  name,kind:"Player icon",rarity:"rare",art:"/assets/loot/" + name.replaceAll(" ","_") + ".webp"
+}));
+const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
+const rarityLabel = {common:"Common",rare:"Rare",legendary:"Legendary"};
+
+function randomBelow(limit) {
+  const capacity = 0x100000000;
+  const ceiling = capacity - capacity % limit;
+  const buffer = new Uint32Array(1);
+  do { crypto.getRandomValues(buffer); } while (buffer[0] >= ceiling);
+  return buffer[0] % limit;
+}
+
+export function drawBox(roll = randomBelow) {
+  const hasLegendary = roll(10000) === 0;
+  const pool = sprays.slice();
+  const result = Array.from({length:3},() => pool.splice(roll(pool.length),1)[0]);
+  result.push(hasLegendary ? legendary : rareIcons[roll(rareIcons.length)]);
+  return result;
+}
+
+const byId = id => document.getElementById(id);
+const canvas = byId("loot-canvas");
+const vault = byId("vault");
+const drops = byId("drops");
+const openBox = byId("open-box");
+const feature = byId("loot-feature");
+const controls = byId("legendary-controls");
+const reset = byId("reset-loot");
+const guide = byId("loot-guide");
+const announcement = byId("announcement");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+let scene;
+let items = [];
+let state = "ready";
+let stateStart = performance.now();
+let turn = 0, targetTurn = 0;
+let drag;
+let frame = 0;
+let inView = true;
+let legendaryModelReady;
+let activeDrop;
+let boxNumber = 0;
+let landingPoints = [];
+
+function render(time) {
+  frame = 0;
+  if (!scene || !inView) return;
+  turn += (targetTurn - turn) * (reduced.matches ? 1 : .22);
+  const elapsed = (time - stateStart) / 1000;
+  scene.render({
+    state, elapsed, time:time/1000, turn,
+    legendary:items.includes(legendary), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
+  });
+  if (!reduced.matches && (state === "ready" || state === "opening" ||
+      (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
+}
+
+function requestFrame() {
+  if (scene && inView && !frame) frame = requestAnimationFrame(render);
+}
+
+function setState(next) {
+  state = next;
+  stateStart = performance.now();
+  vault.dataset.state = next;
+  requestFrame();
+}
+
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting;
+  requestFrame();
+}).observe(vault);
+new ResizeObserver(requestFrame).observe(vault);
+reduced.addEventListener("change",requestFrame);
+
+import("./loot-scene.js?v=1").then(({createScene}) => {
+  scene = createScene(canvas,vault);
+  vault.dataset.render = "3d";
+  requestFrame();
+}).catch(error => {
+  console.info("The 3D loot stage is unavailable.",error.message);
+});
+
+function buildDrop(item,index) {
+  const button = document.createElement("button");
+  button.className = "drop";
+  button.type = "button";
+  button.dataset.rarity = item.rarity;
+  button.style.setProperty("--delay",index * .13 + "s");
+  const art = item.art ? new Image() : document.createElement("span");
+  if (item.art) {
+    art.src = item.art;
+    art.alt = "";
+  } else {
+    art.className = "legend-mark";
+    art.textContent = "◆";
+    art.setAttribute("aria-hidden","true");
+  }
+  const base = document.createElement("span");
+  base.className = "pedestal";
+  base.setAttribute("aria-hidden","true");
+  const label = document.createElement("span");
+  const name = document.createElement("strong");
+  name.textContent = item.name;
+  const kind = document.createElement("small");
+  kind.textContent = rarityLabel[item.rarity] + " · " + item.kind;
+  label.append(name,kind);
+  button.append(art,base,label);
+  button.addEventListener("click",() => showFeature(item,button));
+  return button;
+}
+
+function showFeature(item,button) {
+  const gold = item === legendary;
+  activeDrop = button;
+  byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
+  byId("feature-name").textContent = item.name;
+  const help = byId("feature-help");
+  help.textContent = gold ? "1 in 10,000 · Drag or use the arrows to rotate" : "";
+  const artwork = byId("feature-art");
+  artwork.hidden = !item.art;
+  if (item.art) artwork.src = item.art;
+  const openedBox = boxNumber;
+  if (gold) {
+    turn = targetTurn = -.14;
+    controls.hidden = !scene;
+    if (!scene) help.textContent = "1 in 10,000 · 3D preview unavailable on this device";
+    else {
+      legendaryModelReady ||= scene.prepareKnight().catch(() => false);
+      legendaryModelReady.then(result => {
+        if (state !== "legendary" || boxNumber !== openedBox) return;
+        if (result === false) {
+          controls.hidden = true;
+          help.textContent = "1 in 10,000 · 3D preview unavailable";
+        }
+        requestFrame();
+      });
+    }
+  } else controls.hidden = true;
+  drops.hidden = true;
+  feature.hidden = false;
+  setState(gold ? "legendary" : "inspect");
+  byId("back-drops").focus({preventScroll:true});
+}
+
+byId("back-drops").addEventListener("click",() => {
+  feature.hidden = true;
+  drops.hidden = false;
+  setState("drops");
+  activeDrop?.focus({preventScroll:true});
+});
+
+openBox.addEventListener("click",() => {
+  if (state !== "ready") return;
+  boxNumber++;
+  items = drawBox();
+  const gotGold = items.includes(legendary);
+  vault.dataset.gold = String(gotGold);
+  const buttons = items.map(buildDrop);
+  drops.replaceChildren(...buttons);
+  drops.hidden = false;
+  if (scene && gotGold) legendaryModelReady ||= scene.prepareKnight().catch(() => false);
+  guide.textContent = "Opening…";
+  announcement.textContent = "Opening loot box.";
+  setState("opening");
+  const bounds = vault.getBoundingClientRect();
+  landingPoints = buttons.map(button => {
+    const base = button.children[1].getBoundingClientRect();
+    return {
+      x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
+      y:.5-(base.y + base.height/2 - bounds.y)/bounds.height
+    };
+  });
+
+  setTimeout(() => {
+    drops.hidden = false;
+    reset.hidden = false;
+    guide.textContent = "Select a reward to inspect it";
+    announcement.textContent = items.map(item => rarityLabel[item.rarity] + " " + item.name).join(", ");
+    setState("drops");
+    buttons[0].focus({preventScroll:true});
+    if (gotGold) {
+      const currentBox = boxNumber;
+      setTimeout(() => {
+        if (boxNumber === currentBox && state === "drops") showFeature(legendary,buttons[3]);
+      },reduced.matches ? 0 : 1250);
+    }
+  },reduced.matches ? 0 : 2130);
+});
+
+reset.addEventListener("click",() => {
+  boxNumber++;
+  feature.hidden = true;
+  drops.hidden = true;
+  reset.hidden = true;
+  vault.dataset.gold = "false";
+  guide.textContent = "Select the crate to open it";
+  setState("ready");
+  openBox.focus({preventScroll:true});
+});
+
+controls.addEventListener("pointerdown",event => {
+  if (event.target.closest("button") || event.button > 0) return;
+  drag = {x:event.clientX,turn:targetTurn,id:event.pointerId};
+  controls.setPointerCapture(event.pointerId);
+});
+controls.addEventListener("pointermove",event => {
+  if (drag?.id !== event.pointerId) return;
+  targetTurn = drag.turn + (event.clientX - drag.x) * .018;
+  requestFrame();
+});
+controls.addEventListener("lostpointercapture",() => { drag = undefined; });
+controls.addEventListener("click",event => {
+  const button = event.target.closest("[data-turn]");
+  if (!button) return;
+  targetTurn += Number(button.dataset.turn) * Math.PI / 4;
+  requestFrame();
+});

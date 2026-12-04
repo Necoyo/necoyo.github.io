@@ -7,8 +7,8 @@
   <meta name="description" content="Find your next hero pick and test your mouse sensitivity with Necoyo’s fan-made Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
   <link rel="stylesheet" href="/assets/tools.css">
-  <link rel="stylesheet" href="/assets/loot.css?v=tool-library">
-  <script defer src="/assets/loot.js?v=tool-library"></script>
+  <link rel="stylesheet" href="/assets/inline-loot.css?v=1">
+  <script type="module" src="/assets/inline-loot.js?v=1"></script>
 </head>
 <body>
   <nav class="tool-bar" aria-label="Site navigation"><div><a class="tools-home" href="/" aria-label="Overwatch Tools home"><span aria-hidden="true" class="home-icon">⌂</span> Overwatch Tools</a><div class="bar-links"><a href="#tools">Tool library</a><span class="maker">NECOYO</span></div></div></nav>
@@ -35,26 +35,44 @@
         </a>
       </div>
     </section>
-    <section id="loot" class="loot wrap" aria-label="Loot box">
-      <button id="loot-launcher" type="button" aria-haspopup="dialog">
-        <img src="/assets/loot/crate-thumb.webp" alt="" width="44" height="42">
-        <span>Open loot box</span>
-      </button>
-      <dialog id="loot-viewer" aria-labelledby="loot-title">
-        <div class="viewer-bar"><h2 id="loot-title">Loot box</h2><form method="dialog"><button autofocus>Back to tools</button></form></div>
-        <div id="vault" class="vault" data-state="ready">
-          <video id="opening-film" muted playsinline preload="none" poster="/assets/loot/ready.webp" src="/assets/loot/opening.mp4" aria-hidden="true"></video>
-          <div class="drops" id="drops"></div>
-        </div>
-        <div class="viewer-actions"><button id="open-box" type="button" hidden>Open another box</button></div>
+    <section id="loot" class="loot wrap" aria-labelledby="loot-title">
+      <div class="loot-heading">
+        <h2 id="loot-title">Loot box</h2>
+        <span id="loot-guide">Select the crate to open it</span>
+      </div>
+      <div id="vault" class="vault" data-state="ready">
+        <canvas id="loot-canvas" aria-hidden="true"></canvas>
+        <div class="stage-floor" aria-hidden="true"></div>
+        <div class="launch-light" aria-hidden="true"></div>
+        <button id="open-box" class="crate-target" type="button" aria-label="Open loot box" aria-describedby="loot-guide">
+          <span class="sr">Open loot box</span>
+        </button>
+        <div class="drops" id="drops" hidden></div>
+        <section id="loot-feature" class="loot-feature" aria-labelledby="feature-name" hidden>
+          <div class="feature-copy">
+            <span id="feature-type"></span>
+            <h3 id="feature-name"></h3>
+            <p id="feature-help"></p>
+          </div>
+          <img id="feature-art" alt="" hidden>
+          <div id="legendary-controls" class="legendary-controls" hidden>
+            <div class="turntable" id="turntable" role="group" aria-label="Rotate the Beachhardt 3D model">
+              <button type="button" data-turn="-1" aria-label="Rotate left">↶</button>
+              <button type="button" data-turn="1" aria-label="Rotate right">↷</button>
+            </div>
+          </div>
+          <button type="button" id="back-drops">Back to drops</button>
+        </section>
+      </div>
+      <div class="loot-footer">
         <details class="loot-notes"><summary>Drop chances &amp; artwork</summary>
-        <p>Each box reveals four different rewards. There’s a 0.01% chance of the fan-made Beachhardt skin alongside three sprays. Otherwise, all four are sprays drawn equally from the six below. This opening is a fan-site simulation.</p>
-        <p>Overwatch artwork by Blizzard Entertainment. See the <a href="https://giphy.com/gifs/playoverwatch-overwatch-blizzard-loot-box-SF5oLGs9psvVXHNYu0">opening footage</a> and the original spray files:</p>
+        <p>Every box lands four items, including at least one Rare or Legendary drop. Beachhardt is a fan-made cosmetic with a 0.01% chance per opening.</p>
+        <p>Overwatch cosmetic artwork by Blizzard Entertainment. See the original <a href="https://overwatch.weirdgloop.org/w/Player_Icons">player icons</a> and <a href="https://overwatch.blizzard.com/en-gb/news/patch-notes/live/2025/02/">Blizzard’s rarity rules</a>.</p>
         <ul><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Reinhardt_Cute.png">Reinhardt Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Roadhog_Cute.png">Roadhog Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Wrecking_Ball_Cute.png">Wrecking Ball Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Winston_Cute.png">Winston Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Torbj%C3%B6rn_Pixel.png">Torbjörn Pixel</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Zenyatta_Pixel.png">Zenyatta Pixel</a></li></ul>
       </details>
-        <p class="sr" id="announcement" role="status"></p>
-      </dialog>
-      <dialog id="inspect" aria-labelledby="inspect-name"><div class="inspect-stage"><img id="inspect-art" alt=""><p id="art-pending" hidden>Skin artwork pending</p></div><h3 id="inspect-name"></h3><p id="inspect-kind"></p><form method="dialog"><button>Close preview</button></form></dialog>
+        <button id="reset-loot" type="button" hidden>Reset crate</button>
+      </div>
+      <p class="sr" id="announcement" role="status"></p>
     </section>
   </main>
   <footer><div class="wrap"><span>Fan-made tools by Necoyo</span><span>Overwatch is a trademark of Blizzard Entertainment.</span></div></footer>
