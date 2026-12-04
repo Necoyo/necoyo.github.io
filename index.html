@@ -7,8 +7,8 @@
   <meta name="description" content="Find your next hero pick and test your mouse sensitivity with Necoyo’s fan-made Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
   <link rel="stylesheet" href="/assets/tools.css">
-  <link rel="stylesheet" href="/assets/inline-loot.css?v=2">
-  <script type="module" src="/assets/inline-loot.js?v=2"></script>
+  <link rel="stylesheet" href="/assets/inline-loot.css?v=3">
+  <script type="module" src="/assets/inline-loot.js?v=3"></script>
 </head>
 <body>
   <nav class="tool-bar" aria-label="Site navigation"><div><a class="tools-home" href="/" aria-label="Overwatch Tools home"><span aria-hidden="true" class="home-icon">⌂</span> Overwatch Tools</a><div class="bar-links"><a href="#tools">Tool library</a><span class="maker">NECOYO</span></div></div></nav>
@@ -71,7 +71,10 @@
         <p>Overwatch cosmetic artwork by Blizzard Entertainment. See the original <a href="https://overwatch.weirdgloop.org/w/Player_Icons">player icons</a> and <a href="https://overwatch.blizzard.com/en-gb/news/patch-notes/live/2025/02/">Blizzard’s rarity rules</a>.</p>
         <ul><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Reinhardt_Cute.png">Reinhardt Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Roadhog_Cute.png">Roadhog Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Wrecking_Ball_Cute.png">Wrecking Ball Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Winston_Cute.png">Winston Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Torbj%C3%B6rn_Pixel.png">Torbjörn Pixel</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Zenyatta_Pixel.png">Zenyatta Pixel</a></li></ul>
       </details>
-        <button id="reset-loot" type="button" hidden>Reset crate</button>
+        <div class="loot-actions">
+          <label><input id="loot-audio" type="checkbox" checked> Sound</label>
+          <button id="reset-loot" type="button" hidden>Reset crate</button>
+        </div>
       </div>
       <p class="sr" id="announcement" role="status"></p>
     </section>

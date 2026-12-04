@@ -1,4 +1,5 @@
 import { landAt, revealComplete } from "./loot-motion.js";
+import { playLootAudio, setLootAudio } from "./loot-sound.js";
 
 const sprays = [
   ["reinhardt_cute","Reinhardt · Cute"], ["roadhog_cute","Roadhog · Cute"],
@@ -35,6 +36,7 @@ const openBox = byId("open-box");
 const feature = byId("loot-feature");
 const controls = byId("legendary-controls");
 const reset = byId("reset-loot");
+const sound = byId("loot-audio");
 const guide = byId("loot-guide");
 const announcement = byId("announcement");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -85,8 +87,9 @@ new ResizeObserver(() => {
   requestFrame();
 }).observe(vault);
 reduced.addEventListener("change",requestFrame);
+sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=2").then(({createScene}) => {
+import("./loot-scene.js?v=3").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -189,6 +192,9 @@ openBox.addEventListener("click",() => {
   setState("opening");
   measureLandings();
   const instant = reduced.matches;
+  if (sound.checked) {
+    try { playLootAudio(gotGold,instant); } catch { /* Opening stays usable without audio. */ }
+  }
   buttons.forEach((button,index) => {
     const arrive = () => { button.dataset.arrived = "true"; };
     if (instant) arrive();

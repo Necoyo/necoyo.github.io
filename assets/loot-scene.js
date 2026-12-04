@@ -1,5 +1,5 @@
 import * as THREE from "./loot/three.module.min.js";
-import { createCrate } from "./loot-crate.js?v=2";
+import { createCrate } from "./loot-crate.js?v=3";
 import { crateOpenBy, releaseAt, launchAt, landAt } from "./loot-motion.js";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,legendary:0xffb84f };
@@ -68,27 +68,6 @@ export function createScene(canvas, vault) {
   shadow.position.y = .008;
   scene.add(shadow);
 
-  const dock = new THREE.Group();
-  const dockBase = new THREE.Mesh(new THREE.CylinderGeometry(2.07,2.21,.13,12),new THREE.MeshStandardMaterial({
-    color:0x26374a,metalness:.62,roughness:.36
-  }));
-  dockBase.position.y = -.069;
-  dock.add(dockBase);
-  const dockLineGeometry = new THREE.TorusGeometry(1.95,.016,8,66);
-  const dockLine = new THREE.Mesh(dockLineGeometry,new THREE.MeshStandardMaterial({
-    color:0x487c92,metalness:.4,roughness:.3,emissive:0x226487,emissiveIntensity:.65
-  }));
-  dockLine.rotation.x = -Math.PI/2;
-  dockLine.position.y = .004;
-  dock.add(dockLine);
-  for(let i=0;i<8;i++){
-    const marker = new THREE.Mesh(new THREE.BoxGeometry(.24,.012,.045),dockLine.material);
-    const angle = i*Math.PI/4;
-    marker.position.set(1.65*Math.cos(angle),.011,1.65*Math.sin(angle));
-    marker.rotation.y = -angle;
-    dock.add(marker);
-  }
-  scene.add(dock);
   const pulse = new THREE.Mesh(new THREE.TorusGeometry(.8,.018,8,66),new THREE.MeshBasicMaterial({
     color:0x8bdfff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending
   }));
@@ -191,14 +170,15 @@ export function createScene(canvas, vault) {
   function moveCamera(legendary,openingAge) {
     const narrow = ratio < 1.33;
     const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
-    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn;
+    const rise = ease(clamp((openingAge-releaseAt)/.68,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
+    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? .61 : .39);
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
     camera.top = size / 2;
     camera.bottom = -camera.top;
     camera.near = .1;
     camera.far = 35;
-    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.02;
+    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.02+.27*rise;
     mark.set(0,aimY,0);
     camera.position.copy(forward).multiplyScalar(10).add(mark);
     camera.lookAt(mark);
@@ -222,20 +202,18 @@ export function createScene(canvas, vault) {
     const playing = motion && state === "opening";
     const shift = moveCamera(showingSkin,playing ? elapsed : -1);
     const progress = playing ? clamp(elapsed / crateOpenBy,0,1) : 0;
-    const retreat = playing ? ease(clamp((elapsed-2.37)/.75,0,1)) : 0;
+    const retreat = playing ? ease(clamp((elapsed-2.55)/.54,0,1)) : 0;
+    const burstAge = elapsed - releaseAt;
+    const goldenBurst = legendary && burstAge >= 0;
     crate.group.visible = state === "ready" || (playing && retreat < .995);
     shadow.visible = crate.group.visible;
-    dock.visible = crate.group.visible;
-    dock.position.y = -retreat*2.7;
-    shadow.position.y = dock.position.y+.008;
-    crate.group.position.y = dock.position.y;
-    if (crate.group.visible) crate.animate(motion ? time : 0,progress,legendary);
+    shadow.material.opacity = 1-retreat;
+    crate.group.position.y = -retreat*2.65;
+    if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
     const charge = playing ? ease(clamp((elapsed-.55)/1.4,0,1)) : 0;
-    const burstAge = elapsed - releaseAt;
     const blast = playing && burstAge >= 0 ? Math.max(0,1-burstAge/.54) : 0;
-    glow.color.setHex(legendary ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
+    glow.color.setHex(goldenBurst ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
     glow.intensity = 30 * blast + 9 * charge * (1-retreat);
-    dockLine.material.emissiveIntensity = .5 + 2.4 * charge;
     pulse.visible = playing && burstAge >= 0 && burstAge < .69;
     if (pulse.visible) {
       pulse.scale.setScalar(.8 + burstAge*6.9);
