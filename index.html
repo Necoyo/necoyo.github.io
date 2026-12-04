@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2c">
+  <meta name="description" content="Find your next hero pick and test your mouse sensitivity with Necoyo’s fan-made Overwatch 2 tools.">
+  <title>Overwatch 2 Tools · Necoyo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #edf4fc;
+      --muted: #b6c4d6;
+      --orange: #ffaf62;
+      --line: #334459;
+      --display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101b2c; color: var(--ink); font: 1rem/1.55 Inter, "Segoe UI", sans-serif; }
+    .wrap { width: min(74rem, 90%); margin-inline: auto; }
+    header { background: #101a28; border-bottom: 1px solid var(--line); }
+    header .wrap, footer .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    header .wrap { min-height: 4.25rem; }
+    .brand { display: flex; align-items: center; gap: .75rem; font-weight: 850; letter-spacing: .14em; }
+    .mark { width: 1.65rem; height: 1.4rem; transform: skewX(-17deg); border-inline: .44rem solid var(--orange); position: relative; }
+    .mark::after { content: ""; position: absolute; inset: 0 30%; background: var(--orange); transform: skewX(30deg); }
+    a { color: inherit; }
+    a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+    .nav { font-size: .9rem; font-weight: 650; text-decoration-color: var(--orange); text-underline-offset: .4rem; }
+    .hero { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(110deg,#17283d 25%,#35445f 62%,#8c6972); border-bottom: 1px solid #506079; }
+    .hero .wrap { position: relative; padding-block: clamp(3rem, 6vw, 6rem); }
+    h1, h2, h3, p { margin: 0; }
+    h1, h3 { font-family: var(--display); font-style: italic; text-transform: uppercase; }
+    h1 { font-size: clamp(3.2rem,7.8vw,7.1rem); line-height: .94; letter-spacing: -.045em; }
+    h1 span { color: var(--orange); display: block; }
+    .hero p { margin-top: 1.35rem; max-width: 29rem; color: #e0e9f4; font-weight: 500; }
+    .scene { position: absolute; z-index: -1; inset: 0 0 0 35%; background-image: radial-gradient(1px 1px at 72% 15%,#fff 80%,transparent), radial-gradient(1px 1px at 52% 23%,#ddd 80%,transparent); }
+    .sun { position: absolute; width: clamp(9rem,18vw,17rem); aspect-ratio: 1; border-radius: 50%; right: 12%; top: 10%; background: linear-gradient(#ffd7a2,#f3aa8b 68%,#d19a99); box-shadow: 0 0 5rem #f7af842d; }
+    .sun::after { content: ""; position: absolute; inset: -8%; border: 1px solid #ffe2bd55; border-radius: 50%; }
+    .ridge, .outpost { position: absolute; bottom: -1px; left: 0; width: 100%; }
+    .far { height: 76%; background: linear-gradient(155deg,#737a91,#555f7b); clip-path: polygon(0 100%,23% 78%,35% 64%,39% 66%,56% 29%,59% 32%,70% 8%,82% 39%,89% 31%,100% 57%,100% 100%); }
+    .near { height: 63%; background: linear-gradient(110deg,#26394f,#3e5069); clip-path: polygon(0 100%,18% 84%,33% 79%,54% 37%,60% 41%,68% 28%,75% 32%,93% 8%,100% 17%,100% 100%); }
+    .outpost { height: 47%; background: #1c2b40; clip-path: polygon(0 100%,46% 91%,63% 65%,73% 65%,73% 48%,75% 46%,75% 33%,77% 29%,77% 12%,77.4% 12%,77.4% 29%,79% 33%,79% 46%,82% 48%,82% 65%,88% 60%,100% 38%,100% 100%); }
+    .library { padding-block: clamp(2.2rem,4vw,4rem); }
+    h2 { font-size: 1.55rem; letter-spacing: -.035em; margin-bottom: 1.2rem; }
+    .cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
+    .card { --accent: var(--orange); display: flex; flex-direction: column; background: #19273a; border: 1px solid var(--line); border-radius: .45rem; overflow: hidden; text-decoration: none; }
+    .tracking { --accent: #82e4de; }
+    .compare { --accent: #b6bfda; background: #172335; }
+    .art { position: relative; height: 7rem; display: grid; place-items: center; color: var(--accent); background-color: #243248; background-image: linear-gradient(90deg,transparent 95%,#a7bed00a 95%),linear-gradient(transparent 95%,#a7bed00a 95%); background-size: 1.25rem 1.25rem; border-bottom: 1px solid var(--line); }
+    .coach .art { background-color: #373440; }
+    .tracking .art { background-color: #1b3842; }
+    .bars { display: flex; align-items: end; gap: .3rem; height: 3rem; transform: skew(-12deg); }
+    .bars i { width: .9rem; background: currentColor; height: 40%; }
+    .bars i:nth-child(2) { height: 66%; } .bars i:nth-child(3) { height: 100%; }
+    .reticle { width: 3.1rem; height: 3.1rem; border-radius: 50%; border: 2px solid; outline: 1px dashed #82e4de70; outline-offset: .45rem; display: grid; place-items: center; }
+    .reticle::after { content: "+"; font: 1.7rem/1 monospace; }
+    .panels { display: flex; gap: .3rem; transform: skew(-12deg); }
+    .panels i { display: block; width: 1.45rem; height: 2.4rem; border: 2px solid; box-shadow: inset 0 -.5rem #b6bfda55; }
+    .body { display: flex; flex: 1; flex-direction: column; padding: 1.35rem; }
+    h3 { font-size: clamp(1.45rem,2.4vw,2rem); line-height: 1.13; letter-spacing: -.015em; }
+    .body p { color: var(--muted); margin: .7rem 0 1.6rem; }
+    .action { align-self: flex-start; margin-top: auto; font-size: .9rem; font-weight: 750; color: var(--accent); border-bottom: 1px solid currentColor; }
+    .status { border: 1px dashed #607188; border-radius: .25rem; padding: .1rem .6rem; }
+    a.card:hover, a.card:focus-visible { border-color: var(--accent); background-color: #223247; }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+    footer .wrap { padding-block: 1.3rem; flex-wrap: wrap; }
+    @media (max-width: 48rem) {
+      .cards { grid-template-columns: 1fr; }
+      .card { display: grid; grid-template-columns: minmax(4.5rem,24%) 1fr; }
+      .art { height: 100%; border-bottom: 0; border-right: 1px solid var(--line); }
+      .body { padding: 1.1rem; } .body p { margin-bottom: 1rem; }
+      .scene { left: 12%; opacity: .48; }
+      .hero { background: #1e3048; }
+      .hero .wrap { padding-block: 3rem; }
+      .hero p { max-width: 23rem; text-shadow: 0 1px 4px #172638; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><span class="brand"><i class="mark" aria-hidden="true"></i>NECOYO</span><a class="nav" href="#tools">Tool library</a></div></header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="scene" aria-hidden="true"><div class="sun"></div><div class="ridge far"></div><div class="ridge near"></div><div class="outpost"></div></div>
+      <div class="wrap"><h1 id="page-title">Overwatch 2 <span>Tools</span></h1><p>Find your next hero pick or fine-tune your mouse sensitivity before your next match.</p></div>
+    </section>
+    <section class="library wrap" id="tools" aria-labelledby="library-title">
+      <h2 id="library-title">Tool library</h2>
+      <div class="cards">
+        <a class="card coach" href="https://necoyo.github.io/hero-coach/" aria-labelledby="coach-link coach-title">
+          <div class="art" aria-hidden="true"><span class="bars"><i></i><i></i><i></i></span></div>
+          <div class="body"><h3 id="coach-title">Hero Coach</h3><p>See which heroes suit you based on your Competitive and Quick Play stats.</p><span class="action" id="coach-link">Open</span></div>
+        </a>
+        <a class="card tracking" href="https://necoyo.github.io/hero-coach/OW2-Tracking-Tester.html" aria-labelledby="tester-link tester-title">
+          <div class="art" aria-hidden="true"><span class="reticle"></span></div>
+          <div class="body"><h3 id="tester-title">Tracking Tester</h3><p>Track moving targets and compare mouse sensitivities by time on target.</p><span class="action" id="tester-link">Launch</span></div>
+        </a>
+        <article class="card compare">
+          <div class="art" aria-hidden="true"><span class="panels"><i></i><i></i></span></div>
+          <div class="body"><h3>Hero Compare</h3><p>Compare heroes side by side.</p><span class="action status">Coming soon</span></div>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer><div class="wrap"><span>Fan-made tools by Necoyo</span><span>Overwatch is a trademark of Blizzard Entertainment.</span></div></footer>
+</body>
+</html>
