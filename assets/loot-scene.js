@@ -1,28 +1,50 @@
 import * as THREE from "./loot/three.module.min.js";
-import { createCrate } from "./loot-crate.js";
+import { createCrate } from "./loot-crate.js?v=2";
+import { crateOpenBy, releaseAt, launchAt, landAt } from "./loot-motion.js";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,legendary:0xffb84f };
 const clamp = THREE.MathUtils.clamp;
+const ease = t => t * t * (3 - 2 * t);
 
 export function createScene(canvas, vault) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
   renderer.setClearColor(0,0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,1.65));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.26;
+  renderer.toneMappingExposure = 1.06;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const forward = new THREE.Vector3(4.2,3.8,7.1).normalize();
+  const forward = new THREE.Vector3(3.55,3.35,7.1).normalize();
   const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
   const up = new THREE.Vector3().crossVectors(forward,side).normalize();
   const mark = new THREE.Vector3();
-  scene.add(new THREE.HemisphereLight(0xdcecff,0x35415b,2.0));
-  const key = new THREE.DirectionalLight(0xffeed9,3.25);
+  scene.add(new THREE.HemisphereLight(0xbad7f3,0x33415b,1.52));
+  const key = new THREE.DirectionalLight(0xfff0db,3.1);
   key.position.set(-4,7,5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x71bcff,2.8);
+  const rim = new THREE.DirectionalLight(0x8bcfff,3.1);
   rim.position.set(1,4,-5);
   scene.add(rim);
+
+  // Softboxes give the crate's metal a broad reflection instead of a flat tint.
+  const softbox = document.createElement("canvas");
+  softbox.width = 256;
+  softbox.height = 128;
+  const paint = softbox.getContext("2d");
+  paint.fillStyle = "#34475d";
+  paint.fillRect(0,0,256,128);
+  for (const [x,y,size,color] of [[74,33,52,"#f7efdf"],[174,29,53,"#80b6f3"],[219,64,28,"#bdd8f2"]]) {
+    const falloff = paint.createRadialGradient(x,y,5,x,y,size);
+    falloff.addColorStop(0,color);
+    falloff.addColorStop(1,color+"00");
+    paint.fillStyle = falloff;
+    paint.fillRect(0,0,256,128);
+  }
+  const lightMap = new THREE.CanvasTexture(softbox);
+  lightMap.mapping = THREE.EquirectangularReflectionMapping;
+  lightMap.colorSpace = THREE.SRGBColorSpace;
+  scene.environment = lightMap;
+  scene.environmentIntensity = .76;
 
   const crate = createCrate(THREE);
   scene.add(crate.group);
@@ -43,28 +65,85 @@ export function createScene(canvas, vault) {
     map:new THREE.CanvasTexture(gradient),transparent:true,depthWrite:false
   }));
   shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = .008;
   scene.add(shadow);
 
-  const discGeometry = new THREE.CylinderGeometry(.28,.31,.11,32);
-  const coreGeometry = new THREE.CylinderGeometry(.23,.23,.012,32);
-  const trailGeometry = new THREE.CylinderGeometry(.015,.1,1,9,1,true);
+  const dock = new THREE.Group();
+  const dockBase = new THREE.Mesh(new THREE.CylinderGeometry(2.07,2.21,.13,12),new THREE.MeshStandardMaterial({
+    color:0x26374a,metalness:.62,roughness:.36
+  }));
+  dockBase.position.y = -.069;
+  dock.add(dockBase);
+  const dockLineGeometry = new THREE.TorusGeometry(1.95,.016,8,66);
+  const dockLine = new THREE.Mesh(dockLineGeometry,new THREE.MeshStandardMaterial({
+    color:0x487c92,metalness:.4,roughness:.3,emissive:0x226487,emissiveIntensity:.65
+  }));
+  dockLine.rotation.x = -Math.PI/2;
+  dockLine.position.y = .004;
+  dock.add(dockLine);
+  for(let i=0;i<8;i++){
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(.24,.012,.045),dockLine.material);
+    const angle = i*Math.PI/4;
+    marker.position.set(1.65*Math.cos(angle),.011,1.65*Math.sin(angle));
+    marker.rotation.y = -angle;
+    dock.add(marker);
+  }
+  scene.add(dock);
+  const pulse = new THREE.Mesh(new THREE.TorusGeometry(.8,.018,8,66),new THREE.MeshBasicMaterial({
+    color:0x8bdfff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending
+  }));
+  pulse.rotation.x = -Math.PI/2;
+  pulse.position.y = .025;
+  scene.add(pulse);
+
+  const plumeMap = document.createElement("canvas");
+  plumeMap.width = 64;
+  plumeMap.height = 192;
+  const plumePaint = plumeMap.getContext("2d");
+  const cross = plumePaint.createLinearGradient(0,0,64,0);
+  cross.addColorStop(0,"#ffffff00");
+  cross.addColorStop(.38,"#ffffff20");
+  cross.addColorStop(.5,"#ffffffd9");
+  cross.addColorStop(.62,"#ffffff20");
+  cross.addColorStop(1,"#ffffff00");
+  plumePaint.fillStyle = cross;
+  plumePaint.fillRect(0,0,64,192);
+  plumePaint.globalCompositeOperation = "destination-in";
+  const taper = plumePaint.createLinearGradient(0,0,0,192);
+  taper.addColorStop(0,"#ffffff00");
+  taper.addColorStop(.76,"#ffffffa8");
+  taper.addColorStop(.93,"#ffffffff");
+  taper.addColorStop(1,"#ffffff00");
+  plumePaint.fillStyle = taper;
+  plumePaint.fillRect(0,0,64,192);
+  const plume = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:new THREE.CanvasTexture(plumeMap),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending
+  }));
+  plume.center.set(.5,.04);
+  scene.add(plume);
+
+  const discGeometry = new THREE.CylinderGeometry(.257,.285,.087,32);
+  const coreGeometry = new THREE.CylinderGeometry(.21,.21,.012,32);
+  const rimGeometry = new THREE.TorusGeometry(.238,.015,8,28);
+  const trailGeometry = new THREE.CylinderGeometry(.12,.008,1,12,1,true);
   const discs = Array.from({length:4},() => {
     const disc = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({color:0x8c9aaa,metalness:.7,roughness:.27});
-    const material = new THREE.MeshStandardMaterial({color:0xe4f6ff,emissive:0x99ccff,emissiveIntensity:2});
+    const material = new THREE.MeshStandardMaterial({color:0xe4f6ff,emissive:0x99ccff,emissiveIntensity:1.55});
     const upper = new THREE.Mesh(coreGeometry,material);
-    upper.position.y = .062;
-    disc.add(new THREE.Mesh(discGeometry,metal),upper);
+    upper.position.y = .048;
+    const edge = new THREE.Mesh(rimGeometry,material);
+    edge.rotation.x = -Math.PI/2;
+    edge.position.y = .044;
+    disc.add(new THREE.Mesh(discGeometry,metal),upper,edge);
     const trail = new THREE.Mesh(trailGeometry,new THREE.MeshBasicMaterial({
-      color:0x99ccff,transparent:true,opacity:.65,depthWrite:false
+      color:0x99ccff,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending
     }));
-    trail.position.y = -.55;
-    disc.add(trail);
-    scene.add(disc);
+    scene.add(disc,trail);
     return {disc,material,trail};
   });
 
-  const sparksCount = 44;
+  const sparksCount = 74;
   const speeds = Array.from({length:sparksCount},(_,i) => ({
     angle:i * 2.39996, radius:.4 + (i % 7) * .17, height:1.55 + (i % 9) * .23
   }));
@@ -94,6 +173,9 @@ export function createScene(canvas, vault) {
   turntable.position.y = .185;
   const spotlight = new THREE.PointLight(0xffb650,0,9,2);
   scene.add(spotlight);
+  const worldUp = new THREE.Vector3(0,1,0);
+  const previous = new THREE.Vector3();
+  const direction = new THREE.Vector3();
 
   let ratio = 1;
   function resize() {
@@ -106,9 +188,10 @@ export function createScene(canvas, vault) {
   observer.observe(vault);
   resize();
 
-  function moveCamera(legendary) {
+  function moveCamera(legendary,openingAge) {
     const narrow = ratio < 1.33;
-    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.9,3.65 / ratio);
+    const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
+    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn;
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
     camera.top = size / 2;
@@ -123,38 +206,76 @@ export function createScene(canvas, vault) {
     return legendary && !narrow ? size * ratio * .17 : 0;
   }
 
+  function flightPosition(vector,progress,destination,index) {
+    const fan = index-1.5;
+    const spread = ease(clamp((progress-.32)/.68,0,1));
+    const upstroke = progress < .36
+      ? .63 + 1.58 * (1-Math.pow(1-progress/.36,2.3))
+      : 2.21 * (1-Math.pow((progress-.36)/.64,1.72));
+    vector.copy(side).multiplyScalar(fan*.065*(1-spread) + destination.x * camera.right * 2 * spread);
+    vector.addScaledVector(up,destination.y * camera.top * 2 * spread + upstroke);
+    vector.y += mark.y;
+  }
+
   function render({state,elapsed,time,turn,legendary,tiers,motion,landingPoints}) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
-    const shift = moveCamera(showingSkin);
-    const playing = state === "opening";
-    const progress = playing ? clamp(elapsed / 1.08,0,1) : 0;
-    crate.group.visible = state === "ready" || playing;
+    const playing = motion && state === "opening";
+    const shift = moveCamera(showingSkin,playing ? elapsed : -1);
+    const progress = playing ? clamp(elapsed / crateOpenBy,0,1) : 0;
+    const retreat = playing ? ease(clamp((elapsed-2.37)/.75,0,1)) : 0;
+    crate.group.visible = state === "ready" || (playing && retreat < .995);
     shadow.visible = crate.group.visible;
-    crate.group.position.y = playing ? -clamp((elapsed - 1.39) / .56,0,1) * 2.8 : 0;
+    dock.visible = crate.group.visible;
+    dock.position.y = -retreat*2.7;
+    shadow.position.y = dock.position.y+.008;
+    crate.group.position.y = dock.position.y;
     if (crate.group.visible) crate.animate(motion ? time : 0,progress,legendary);
-    const blast = playing ? Math.max(0,1-Math.abs(elapsed-.88)*2.1) : 0;
+    const charge = playing ? ease(clamp((elapsed-.55)/1.4,0,1)) : 0;
+    const burstAge = elapsed - releaseAt;
+    const blast = playing && burstAge >= 0 ? Math.max(0,1-burstAge/.54) : 0;
     glow.color.setHex(legendary ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
-    glow.intensity = 36 * blast;
+    glow.intensity = 30 * blast + 9 * charge * (1-retreat);
+    dockLine.material.emissiveIntensity = .5 + 2.4 * charge;
+    pulse.visible = playing && burstAge >= 0 && burstAge < .69;
+    if (pulse.visible) {
+      pulse.scale.setScalar(.8 + burstAge*6.9);
+      pulse.material.opacity = .85*(1-burstAge/.69);
+      pulse.material.color.copy(glow.color);
+    }
+    plume.visible = playing && burstAge > -.12 && burstAge < .74;
+    if (plume.visible) {
+      const rising = clamp((burstAge+.12)/.22,0,1);
+      plume.position.set(0,1.66,0);
+      plume.scale.set(.5 + .55*rising,1.0 + 1.49*rising,1);
+      plume.material.color.copy(glow.color);
+      plume.material.opacity = .94 * rising * (1-clamp(burstAge/.74,0,1));
+    }
     for (const [i,{disc,material,trail}] of discs.entries()) {
-      const progress = (elapsed - .74 - i * .085) / 1.13;
-      disc.visible = playing && progress >= 0 && progress <= 1;
-      if (!disc.visible) continue;
+      const progress = (elapsed-launchAt(i))/(landAt(i)-launchAt(i));
       const destination = landingPoints[i];
-      const outward = Math.pow(progress,1.3);
-      disc.position.copy(side).multiplyScalar(destination.x * camera.right * 2 * outward);
-      disc.position.addScaledVector(up,destination.y * camera.top * 2 * outward);
-      disc.position.y += 1.02 + .68*(1-progress) + 1.95*Math.sin(progress*Math.PI);
-      disc.rotation.set(progress*5.7,progress*3.4,(i-1.5)*.24);
-      trail.material.opacity = .68 * (1-progress);
+      disc.visible = trail.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
+      if (!disc.visible) continue;
+      flightPosition(disc.position,progress,destination,i);
+      flightPosition(previous,Math.max(0,progress-.015),destination,i);
+      direction.subVectors(disc.position,previous);
+      const trailLength = clamp(direction.length()*24,.19,1.04);
+      if (direction.lengthSq() > .000001) {
+        direction.normalize();
+        trail.quaternion.setFromUnitVectors(worldUp,direction);
+        trail.position.copy(disc.position).addScaledVector(direction,-trailLength*.53);
+      }
+      trail.scale.y = trailLength;
+      disc.rotation.set(Math.sin(progress*Math.PI)*6.2,progress*7,(i-1.5)*.3*Math.sin(progress*Math.PI));
+      trail.material.opacity = .61 * (1-.52*progress);
       trail.material.color.setHex(TIER_LIGHTS[tiers[i]]);
       material.color.setHex(TIER_LIGHTS[tiers[i]]);
       material.emissive.copy(material.color);
     }
 
     const goldAge = state === "legendary" ? elapsed : -1;
-    sparks.visible = motion && ((playing && elapsed > .68 && elapsed < 1.78) || (showingSkin && goldAge < 2.2));
+    sparks.visible = motion && ((playing && burstAge > 0 && burstAge < 1.12) || (showingSkin && goldAge < 2.2));
     if (sparks.visible) {
-      const age = showingSkin ? goldAge / 2.2 : (elapsed - .68) / 1.1;
+      const age = showingSkin ? goldAge / 2.2 : burstAge / 1.12;
       sparkMaterial.color.setHex(legendary ? TIER_LIGHTS.legendary : 0xa8e9ff);
       sparkMaterial.opacity = 1-age;
       speeds.forEach(({angle,radius,height},i) => {

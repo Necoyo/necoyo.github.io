@@ -1,3 +1,5 @@
+import { landAt, revealComplete } from "./loot-motion.js";
+
 const sprays = [
   ["reinhardt_cute","Reinhardt · Cute"], ["roadhog_cute","Roadhog · Cute"],
   ["wrecking_ball_cute","Wrecking Ball · Cute"], ["winston_cute","Winston · Cute"],
@@ -78,10 +80,13 @@ new IntersectionObserver(([entry]) => {
   inView = entry.isIntersecting;
   requestFrame();
 }).observe(vault);
-new ResizeObserver(requestFrame).observe(vault);
+new ResizeObserver(() => {
+  if (state === "opening") measureLandings();
+  requestFrame();
+}).observe(vault);
 reduced.addEventListener("change",requestFrame);
 
-import("./loot-scene.js?v=1").then(({createScene}) => {
+import("./loot-scene.js?v=2").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -89,12 +94,12 @@ import("./loot-scene.js?v=1").then(({createScene}) => {
   console.info("The 3D loot stage is unavailable.",error.message);
 });
 
-function buildDrop(item,index) {
+function buildDrop(item) {
   const button = document.createElement("button");
   button.className = "drop";
   button.type = "button";
   button.dataset.rarity = item.rarity;
-  button.style.setProperty("--delay",index * .13 + "s");
+  button.inert = true;
   const art = item.art ? new Image() : document.createElement("span");
   if (item.art) {
     art.src = item.art;
@@ -158,6 +163,17 @@ byId("back-drops").addEventListener("click",() => {
   activeDrop?.focus({preventScroll:true});
 });
 
+function measureLandings() {
+  const bounds = vault.getBoundingClientRect();
+  landingPoints = Array.from(drops.children,button => {
+    const base = button.children[1].getBoundingClientRect();
+    return {
+      x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
+      y:.5-(base.y + base.height/2 - bounds.y)/bounds.height
+    };
+  });
+}
+
 openBox.addEventListener("click",() => {
   if (state !== "ready") return;
   boxNumber++;
@@ -171,29 +187,28 @@ openBox.addEventListener("click",() => {
   guide.textContent = "Opening…";
   announcement.textContent = "Opening loot box.";
   setState("opening");
-  const bounds = vault.getBoundingClientRect();
-  landingPoints = buttons.map(button => {
-    const base = button.children[1].getBoundingClientRect();
-    return {
-      x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
-      y:.5-(base.y + base.height/2 - bounds.y)/bounds.height
-    };
+  measureLandings();
+  const instant = reduced.matches;
+  buttons.forEach((button,index) => {
+    const arrive = () => { button.dataset.arrived = "true"; };
+    if (instant) arrive();
+    else setTimeout(arrive,landAt(index)*1000);
   });
 
   setTimeout(() => {
-    drops.hidden = false;
+    buttons.forEach(button => { button.inert = false; });
     reset.hidden = false;
     guide.textContent = "Select a reward to inspect it";
     announcement.textContent = items.map(item => rarityLabel[item.rarity] + " " + item.name).join(", ");
     setState("drops");
-    buttons[0].focus({preventScroll:true});
+    if (document.activeElement === document.body || document.activeElement === openBox) buttons[0].focus({preventScroll:true});
     if (gotGold) {
       const currentBox = boxNumber;
       setTimeout(() => {
         if (boxNumber === currentBox && state === "drops") showFeature(legendary,buttons[3]);
-      },reduced.matches ? 0 : 1250);
+      },instant ? 0 : 920);
     }
-  },reduced.matches ? 0 : 2130);
+  },instant ? 0 : revealComplete*1000);
 });
 
 reset.addEventListener("click",() => {

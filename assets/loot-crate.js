@@ -1,217 +1,298 @@
 /**
- * An articulated cargo capsule. All parts are solid geometry, including the
- * beveled ceramic shells and their recessed light channels.
- * The scene owns the returned group's placement and visibility.
+ * A four-petal cargo vault built from beveled metal sections. The scene
+ * supplies lighting and moves the returned group as a single object.
  */
 export function createCrate(THREE) {
   const group = new THREE.Group();
-  group.name = 'Cargo capsule';
-  const chassis = new THREE.Group();
-  group.add(chassis);
+  group.name = 'Four-petal cargo vault';
+  const frame = new THREE.Group();
+  group.add(frame);
 
   const material = (color, roughness, metalness) => (
     new THREE.MeshStandardMaterial({ color, roughness, metalness })
   );
-  const shell = material(0xdce9ec, .42, .24);
-  const shellShade = material(0x9dadb4, .45, .35);
-  const metal = material(0x344653, .46, .56);
-  const alloy = material(0x697f86, .4, .56);
-  const edge = material(0x18202a, .53, .42);
-  const rubber = material(0x111823, .88, .04);
-  const bronze = material(0xd38341, .5, .42);
-  const blue = new THREE.MeshStandardMaterial({
-    color: 0x4ab3d0, emissive: 0x14a9ff, emissiveIntensity: .65,
-    metalness: .37, roughness: .31
+  const charcoal = material(0x252e39, .53, .42);
+  const graphite = material(0x414b59, .46, .54);
+  const armor = material(0x536879, .4, .54);
+  const trim = material(0x849bac, .32, .67);
+  const ceramic = material(0xb9c2c3, .46, .23);
+  const gasket = material(0x131b24, .81, .11);
+  const bronze = material(0x965129, .43, .52);
+  const amber = material(0xefaa55, .37, .31);
+  const energy = new THREE.MeshStandardMaterial({
+    color:0x538dab, roughness:.37, metalness:.26,
+    emissive:0x1999db, emissiveIntensity:.42
   });
-  const core = new THREE.MeshStandardMaterial({
-    color: 0x90d3e2, emissive: 0x32baff, emissiveIntensity: .55,
-    metalness: .28, roughness: .27
+  const lens = new THREE.MeshStandardMaterial({
+    color:0xc2ecf4, roughness:.32, metalness:.28,
+    emissive:0x44bde7, emissiveIntensity:.55
   });
+  const containment = material(0x4c676d, .62, .52);
+  const pistonAxis = new THREE.Vector3(0,1,0);
+  const anchor = new THREE.Vector3();
+  const aim = new THREE.Vector3();
 
-  function mesh(parent, geometry, finish, x = 0, y = 0, z = 0, shadow = true) {
-    const object = new THREE.Mesh(geometry, finish);
-    object.position.set(x, y, z);
-    object.castShadow = shadow;
-    object.receiveShadow = shadow;
-    parent.add(object);
-    return object;
+  function shape(points) {
+    const result = new THREE.Shape();
+    points.forEach(([x,y],i) => i ? result.lineTo(x,y) : result.moveTo(x,y));
+    result.closePath();
+    return result;
   }
 
-  function outline(width, height, cut) {
-    const l = -width / 2, r = width / 2, b = -height / 2, t = height / 2;
-    return [[l + cut, b], [r - cut, b], [r, b + cut], [r, t - cut],
-      [r - cut, t], [l + cut, t], [l, t - cut], [l, b + cut]];
+  function cutCorner(width,height,cut) {
+    const x = width/2, y = height/2;
+    return [
+      [-x+cut,-y],[x-cut,-y],[x,-y+cut],[x,y-cut],
+      [x-cut,y],[-x+cut,y],[-x,y-cut],[-x,-y+cut]
+    ];
   }
 
-  function extrude(points, depth, bevel) {
-    const shape = new THREE.Shape();
-    points.forEach(([x, y], i) => i ? shape.lineTo(x, y) : shape.moveTo(x, y));
-    shape.closePath();
-    const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth: depth - 2 * bevel,
-      bevelEnabled: bevel > 0,
-      bevelThickness: bevel,
-      bevelSize: bevel,
-      bevelSegments: 2,
-      steps: 1
+  function solid(parent, geometry, material, x=0, y=0, z=0) {
+    const mesh = new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function plate(parent, points, depth, bevel, finish, x=0,y=0,z=0,taper=0) {
+    const geometry = new THREE.ExtrudeGeometry(shape(points),{
+      depth:depth-bevel*2, bevelEnabled:true, bevelThickness:bevel, bevelSize:bevel,
+      bevelSegments:3, steps:1
     });
-    geometry.translate(0, 0, bevel);
-    return geometry;
+    geometry.translate(0,0,bevel);
+    if (taper) {
+      const positions = geometry.attributes.position;
+      for (let i=0;i<positions.count;i++) {
+        const scale = 1 - taper * positions.getZ(i) / depth;
+        positions.setXY(i,positions.getX(i)*scale,positions.getY(i)*scale);
+      }
+      geometry.computeVertexNormals();
+    }
+    return solid(parent,geometry,finish,x,y,z);
   }
 
-  function deck(parent, width, depth, height, cut, bevel, finish, y, x = 0, z = 0) {
-    const object = mesh(parent, extrude(outline(width, depth, cut), height, bevel), finish, x, y, z);
-    object.rotation.x = -Math.PI / 2;
-    return object;
+  function tier(parent, width, length, cut, height, bevel, finish, y, x=0,z=0,taper=0) {
+    const item = plate(parent,cutCorner(width,length,cut),height,bevel,finish,x,y,z,taper);
+    item.rotation.x = -Math.PI/2;
+    return item;
   }
 
-  function plate(parent, points, depth, bevel, finish, x, y, z) {
-    return mesh(parent, extrude(points, depth, bevel), finish, x, y, z, false);
+  function cylinder(parent, top, bottom, height, finish, x,y,z,segments=40) {
+    return solid(parent,new THREE.CylinderGeometry(top,bottom,height,segments),finish,x,y,z);
   }
 
-  function drum(parent, radius, height, finish, x, y, z, sides = 48) {
-    return mesh(parent, new THREE.CylinderGeometry(radius, radius, height, sides), finish, x, y, z);
+  function ring(parent, radius, width, finish, y) {
+    const band = solid(parent,new THREE.TorusGeometry(radius,width,12,56),finish,0,y,0);
+    band.rotation.x = -Math.PI/2;
+    return band;
   }
 
-  const coreLight = new THREE.PointLight(0x67caff, 0.65, 3.8, 2);
-  coreLight.position.set(0, 1.68, 0);
-  chassis.add(coreLight);
+  function label(parent,text,x,y,z) {
+    if (typeof document === 'undefined') return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 96;
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = '#a4bfcb';
+    pen.font = 'bold 34px monospace';
+    pen.fillText(text,14,39);
+    pen.fillStyle = '#71a2b9';
+    pen.font = '19px monospace';
+    pen.fillText('SEALED',16,68);
+    for (let i=0;i<8;i++) pen.fillRect(162+i*9,13,i%3 ? 4 : 7,53);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    solid(parent,new THREE.PlaneGeometry(.5,.188),new THREE.MeshBasicMaterial({
+      map,color:0xabc0cf,transparent:true,opacity:.85,depthWrite:false
+    }),x,y,z);
+  }
 
-  // The monocoque is suspended on four shock-mounted feet.
-  for (const x of [-.87, .87]) {
-    for (const z of [-.62, .62]) {
-      deck(chassis, .34, .29, .11, .07, .018, rubber, 0, x, z);
+  // A true octagonal shell, with a slim dark toe and a beefy metal belt.
+  tier(frame,2.18,1.92,.38,.14,.026,gasket,.018);
+  tier(frame,2.36,2.10,.42,.18,.044,charcoal,.09);
+  tier(frame,2.38,2.12,.42,.12,.038,trim,.235);
+  tier(frame,2.40,2.13,.42,.95,.055,graphite,.27,0,0,.026);
+  tier(frame,2.31,2.06,.39,.12,.04,charcoal,1.16);
+  tier(frame,2.25,2.0,.38,.065,.022,gasket,1.265);
+
+  const lock = new THREE.Group();
+  frame.add(lock);
+  lock.position.set(0,.82,1.072);
+  plate(lock,cutCorner(.6,.64,.105),.07,.017,charcoal);
+  const lockingPins = new THREE.Group();
+  lock.add(lockingPins);
+  for (const x of [-.187,.187]) {
+    plate(lock,cutCorner(.083,.54,.026),.043,.014,trim,x,0,.064);
+    plate(lockingPins,cutCorner(.062,.21,.019),.044,.012,bronze,x,.142,.089);
+  }
+  plate(lockingPins,[[-.155,-.049],[.135,-.049],[.17,-.015],[.17,.048],[-.12,.048],[-.155,.017]],.066,.017,amber,0,.12,.095);
+  plate(lock,cutCorner(.165,.23,.041),.018,.006,energy,0,-.116,.069);
+  for (let i=0;i<4;i++) {
+    plate(lock,cutCorner(.112,.014,.006),.008,.003,gasket,0,-.197+i*.049,.089);
+  }
+
+  // Four painted armor cheeks, with darker isolation around the metal joints.
+  for (let i=0;i<4;i++) {
+    const face = new THREE.Group();
+    face.rotation.y = Math.PI*i/2;
+    frame.add(face);
+    const width = i % 2 ? .56 : .62;
+    const radius = i % 2 ? 1.2 : 1.067;
+    for (const sign of [-1,1]) {
+      const x = sign*(width*.53+.31);
+      const cheek = [
+        [-.29,-.29],[.19,-.29],[.30,-.14],[.30,.26],[.18,.34],[-.20,.34],[-.29,.19]
+      ].map(([u,v]) => [sign*u*(width/.62),v]);
+      plate(face,cheek,.082,.022,charcoal,x,.776,radius);
+      const painted = cheek.map(([u,v]) => [u*.87,v*.91]);
+      plate(face,painted,.053,.021,armor,x,.789,radius+.071,.08);
+      plate(face,cutCorner(.21,.045,.013),.018,.007,trim,x,.548,radius+.127);
+      const screw = cylinder(face,.026,.026,.014,gasket,x+sign*.17,.98,radius+.132,12);
+      screw.rotation.x = Math.PI/2;
+    }
+    if (i !== 0) {
+      for (let slot=0;slot<3;slot++) {
+        plate(face,cutCorner(.27,.036,.012),.025,.009,charcoal,0,.612+slot*.082,radius+.031);
+      }
+      label(face,'NC-07',0,.958,radius+.063);
     }
   }
-  deck(chassis, 2.27, 1.69, .2, .24, .047, edge, .08);
-  deck(chassis, 2.38, 1.81, .12, .23, .046, alloy, .245);
-  deck(chassis, 2.41, 1.82, .79, .23, .075, metal, .32);
-  deck(chassis, 2.48, 1.9, .133, .26, .046, edge, 1.075);
-  deck(chassis, 2.33, 1.73, .04, .23, .012, rubber, 1.201);
-
-  for (const facing of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const side = new THREE.Group();
-    const longitudinal = Math.abs(Math.cos(facing)) === 1;
-    const faceRadius = longitudinal ? .97 : 1.265;
-    const panelWidth = longitudinal ? 1.96 : 1.36;
-    side.rotation.y = facing;
-    chassis.add(side);
-    plate(side, outline(panelWidth, .63, .115), .04, .01, edge, 0, .703, faceRadius);
-    for (const x of [-panelWidth * .28, panelWidth * .28]) {
-      const outward = Math.sign(x);
-      const armor = [
-        [-.245, -.25], [.175, -.25], [.22, -.19], [.22, .165],
-        [.13, .25], [-.245, .25]
-      ].map(([u, v]) => [u * outward, v]);
-      plate(side, armor, .055, .019, metal, x, .71, faceRadius + .04);
-      const fastener = drum(side, .031, .015, alloy, x + .135 * outward, .54, faceRadius + .108, 12);
-      fastener.rotation.x = Math.PI / 2;
-    }
-    // Narrow locking carriage with a cold glow under its copper release lever.
-    plate(side, outline(.24, .53, .068), .085, .018, alloy, 0, .75, faceRadius + .055);
-    plate(side, outline(.15, .41, .037), .021, .009, edge, 0, .735, faceRadius + .15);
-    for (let bar = 0; bar < 3; bar++) {
-      plate(side, outline(.084, .023, .009), .012, .004, blue, 0, .636 + bar * .048, faceRadius + .173);
-    }
-    plate(side, outline(.26, .103, .023), .064, .018, bronze, 0, .906, faceRadius + .154);
+  for (let i=0;i<4;i++) {
+    const corner = new THREE.Group();
+    corner.rotation.y = (i+.5)*Math.PI/2;
+    frame.add(corner);
+    const skirt = [[-.105,-.44],[.105,-.44],[.164,-.26],[.125,.36],[.05,.51],[-.08,.51],[-.16,.33],[-.16,-.26]];
+    plate(corner,skirt,.075,.025,trim,0,.687,1.32);
+    plate(corner,cutCorner(.071,.49,.027),.023,.008,graphite,0,.72,1.397);
+    plate(corner,cutCorner(.026,.11,.008),.013,.005,energy,0,.973,1.429);
   }
 
-  const iris = new THREE.Group();
-  chassis.add(iris);
-  drum(iris, .39, .095, edge, 0, 1.267, 0, 12);
-  drum(iris, .337, .078, alloy, 0, 1.319, 0, 12);
-  drum(iris, .276, .08, rubber, 0, 1.363, 0);
-  drum(iris, .243, .071, core, 0, 1.408, 0);
-  const irisRing = mesh(iris, new THREE.TorusGeometry(.23, .024, 10, 48), blue, 0, 1.447, 0, false);
-  irisRing.rotation.x = -Math.PI / 2;
-  // Fine spokes make the eye a mechanical shutter even at icon size.
-  for (let i = 0; i < 6; i++) {
-    const spoke = new THREE.Group();
-    spoke.rotation.y = i * Math.PI / 3;
-    iris.add(spoke);
-    deck(spoke, .048, .11, .022, .007, edge, 1.449, 0, .19);
+  // The pressurized center pod extends when the four ceramic doors retract.
+  cylinder(frame,.493,.54,.112,charcoal,0,1.324,0,24);
+  cylinder(frame,.44,.49,.082,trim,0,1.405,0,24);
+  ring(frame,.412,.018,gasket,1.46);
+  const guideColumn = cylinder(frame,.124,.167,1,graphite,0,1.462,0,14);
+  const guideSleeve = cylinder(frame,.177,.198,.17,trim,0,1.48,0,14);
+  const pod = new THREE.Group();
+  pod.position.y = 1.418;
+  frame.add(pod);
+  cylinder(pod,.28,.35,.28,containment,0,.143,0,28);
+  for (const y of [.033,.10,.176]) ring(pod,.298,.012,energy,y);
+  cylinder(pod,.32,.28,.079,charcoal,0,.301,0,24);
+  ring(pod,.287,.026,trim,.345);
+  ring(pod,.247,.017,energy,.354);
+  cylinder(pod,.222,.238,.047,lens,0,.346,0,40);
+  const rotor = new THREE.Group();
+  pod.add(rotor);
+  for (let i=0;i<6;i++) {
+    const sector = new THREE.Group();
+    sector.rotation.y = Math.PI*i/3;
+    rotor.add(sector);
+    tier(sector,.075,.128,.021,.027,.009,graphite,.362,0,.171);
   }
+  const spill = new THREE.PointLight(0x62c5fa,.55,4,2);
+  spill.position.y = .34;
+  pod.add(spill);
 
-  // Twin lid shells hinge at their outside edges. The diagonal corners and
-  // split sapphire channel are modeled into each lid rather than drawn.
-  const lids = [-1, 1].map(side => {
-    const hinge = new THREE.Group();
-    hinge.position.set(side * 1.202, 1.21, 0);
-    chassis.add(hinge);
-    const localX = -side * .535;
+  const doors = Array.from({length:4},(_,i) => {
+    const rail = new THREE.Group();
+    rail.rotation.y = Math.PI*i/2;
+    frame.add(rail);
+    const door = new THREE.Group();
+    door.position.set(0,1.32,.93);
+    rail.add(door);
+    // Broad outer edges and a narrow inner recess create a distinct radial silhouette.
     const profile = [
-      [-.4, -.978], [.4, -.978], [.564, -.814], [.564, -.35],
-      [.294, -.132], [.294, .132], [.564, .35], [.564, .814],
-      [.4, .978], [-.4, .978], [-.564, .814], [-.564, -.814]
-    ].map(([x, z]) => [-side * x, z]);
-    const liner = mesh(hinge, extrude(profile, .17, .041), shellShade, localX, .025);
-    liner.rotation.x = -Math.PI / 2;
-    const cover = mesh(hinge, extrude(profile, .24, .06), shell, localX, .117);
-    cover.rotation.x = -Math.PI / 2;
-    deck(hinge, .82, 1.68, .055, .139, .021, shell, .336, localX + side * .06);
-    const channelX = localX + side * .344;
-    deck(hinge, .11, 1.56, .027, .036, .01, edge, .353, channelX);
-    deck(hinge, .045, 1.32, .018, .014, .006, blue, .375, channelX);
-    for (const z of [-.654, .654]) {
-      deck(hinge, .214, .116, .036, .03, .012, alloy, .363, localX - side * .11, z);
-      deck(hinge, .073, .082, .029, .016, .009, bronze, .398, localX - side * .151, z);
+      [-.48,-.205],[-.83,-.013],[-.63,.163],[-.535,.23],
+      [.535,.23],[.63,.163],[.83,-.013],[.48,-.205],
+      [.283,-.464],[.204,-.514],[-.204,-.514],[-.283,-.464]
+    ].map(([x,z]) => [x,-z]);
+    const rubber = plate(door,profile,.105,.032,gasket);
+    rubber.rotation.x = -Math.PI/2;
+    const panel = plate(door,profile,.377,.067,ceramic,0,.075,0,.105);
+    panel.rotation.x = -Math.PI/2;
+    const contour = profile.map(([x,z]) => [x*.81,z*.91]);
+    const shoulder = plate(door,contour,.052,.022,ceramic,0,.401);
+    shoulder.rotation.x = -Math.PI/2;
+    const lightStrip = [
+      [-.392,-.075],[-.27,-.129],[.27,-.129],[.392,-.075],[.35,-.056],[-.35,-.056]
+    ];
+    const slot = plate(door,lightStrip,.017,.007,graphite,0,.455);
+    slot.rotation.x = -Math.PI/2;
+    const railGlow = plate(door,lightStrip.map(([x,z])=>[x*.9,z*.87]),.014,.005,energy,0,.466);
+    railGlow.rotation.x = -Math.PI/2;
+    for (const x of [-.412,.412]) {
+      tier(door,.095,.105,.025,.023,.009,trim,.442,x,.011);
+      tier(door,.036,.022,.006,.014,.004,charcoal,.465,x,.014);
     }
-    const struts = [-.61, .61].map(z => ({
-      mount: new THREE.Vector3(side * 1.13, 1.15, z),
-      socket: new THREE.Vector3(-side * .39, .061, z),
-      housing: drum(chassis, .049, 1, edge, 0, 0, 0, 12),
-      piston: drum(chassis, .027, 1, alloy, 0, 0, 0, 12)
+    const pad = [[-.17,-.077],[.16,-.077],[.19,-.03],[.19,.06],[-.19,.06],[-.19,-.034]];
+    plate(door,pad,.035,.01,trim,0,.265,.146);
+    plate(door,cutCorner(.15,.024,.008),.011,.004,graphite,0,.272,.184);
+    const hinge = cylinder(rail,.065,.065,.57,charcoal,0,1.367,1.071,16);
+    hinge.rotation.z = Math.PI/2;
+    const arms = [-.257,.257].map(x => ({
+      base:new THREE.Vector3(x,1.34,.73),
+      socket:new THREE.Vector3(x,.052,-.09),
+      sleeve:cylinder(rail,.047,.052,1,graphite,0,0,0,12),
+      piston:cylinder(rail,.028,.028,1,trim,0,0,0,12)
     }));
-    return { hinge, side, struts };
+    return {door,arms};
   });
-  // Retaining blocks isolate the inner chamber from the moving lid shells.
-  for (const z of [-.71, .71]) {
-    deck(chassis, .34, .21, .235, .053, .024, edge, 1.184, 0, z);
-    deck(chassis, .24, .135, .12, .03, .014, alloy, 1.36, 0, z);
-  }
-
-  const up = new THREE.Vector3(0, 1, 0);
-  const end = new THREE.Vector3();
-  const direction = new THREE.Vector3();
 
   function animate(seconds, progress, legendary = false) {
-    const t = THREE.MathUtils.clamp(progress, 0, 1);
-    const charge = THREE.MathUtils.smoothstep(t, .03, .54);
-    const spread = THREE.MathUtils.smoothstep(t, .31, .75);
-    const release = THREE.MathUtils.smoothstep(t, .5, .68);
-    const settle = 1 - THREE.MathUtils.smoothstep(t, .7, .98);
-    const wobble = Math.sin(t * 76) * charge * (1 - spread);
-    chassis.rotation.z = .034 * wobble;
-    chassis.rotation.x = -.019 * wobble;
-    chassis.position.y = Math.abs(.048 * wobble) + Math.sin(release * Math.PI) * .055;
-    for (const { hinge, side, struts } of lids) {
-      hinge.rotation.z = side * (-spread * 1.22 - .17 * release * settle);
-      hinge.position.x = side * (1.202 + spread * .12);
-      hinge.position.y = 1.21 + spread * .075;
-      hinge.updateMatrix();
-      for (const { mount, socket, housing, piston } of struts) {
-        end.copy(socket).applyMatrix4(hinge.matrix);
-        direction.subVectors(end, mount);
-        const length = direction.length();
-        piston.position.copy(mount).lerp(end, .5);
-        piston.quaternion.setFromUnitVectors(up, direction.normalize());
-        piston.scale.y = length;
-        housing.position.copy(mount).lerp(end, .23);
-        housing.quaternion.copy(piston.quaternion);
-        housing.scale.y = length * .56;
+    const t = THREE.MathUtils.clamp(progress,0,1);
+    const smooth = THREE.MathUtils.smoothstep;
+    const primed = smooth(t,.06,.49);
+    const unlatch = smooth(t,.17,.37);
+    const charge = smooth(t,.29,.69);
+    const release = smooth(t,.62,.86);
+    const recoil = Math.sin(Math.PI * smooth(t,.60,.92));
+    const vibration = Math.sin(t*90)*primed*(1-release);
+    frame.rotation.z = vibration*.031;
+    frame.rotation.x = -vibration*.017;
+    frame.position.y = Math.abs(vibration*.035) + recoil*.11;
+    lockingPins.position.y = -unlatch*.16;
+    lockingPins.position.z = Math.sin(unlatch*Math.PI)*.06;
+    lockingPins.rotation.x = -.52*unlatch;
+
+    doors.forEach(({door,arms},i) => {
+      const offset = (i%2)*.034;
+      const crack = smooth(t,.43+offset,.63+offset);
+      const swing = smooth(t,.60+offset,.86+offset);
+      const bounce = Math.sin(Math.PI*smooth(t,.72+offset,.97))*.075;
+      door.position.z = .93 + crack*.105 + swing*.24;
+      door.position.y = 1.32 + crack*.067 + swing*.12;
+      door.rotation.x = crack*.062 + swing*1.16 + bounce;
+      door.updateMatrix();
+      for (const {base,socket,sleeve,piston} of arms) {
+        anchor.copy(socket).applyMatrix4(door.matrix);
+        aim.subVectors(anchor,base);
+        const distance = aim.length();
+        piston.position.copy(base).lerp(anchor,.54);
+        piston.quaternion.setFromUnitVectors(pistonAxis,aim.normalize());
+        piston.scale.y = distance;
+        sleeve.position.copy(base).lerp(anchor,.29);
+        sleeve.quaternion.copy(piston.quaternion);
+        sleeve.scale.y = distance*.59;
       }
-    }
-    iris.rotation.y = -seconds * (.13 + charge * .5);
-    iris.position.y = release * .235;
-    const pulse = .9 + .1 * Math.sin(seconds * 3);
-    const color = legendary ? 0xffbb39 : 0x32baff;
-    core.emissive.setHex(color);
-    core.emissiveIntensity = pulse * (.72 + charge * 2.1 + release * settle * 3.4);
-    blue.emissiveIntensity = .55 + charge * 1.05;
-    coreLight.color.setHex(color);
-    coreLight.intensity = .55 + charge * 1.7 + release * settle * 6.2;
+    });
+    pod.position.y = 1.418 + charge*.11 + release*.41;
+    const tower = Math.max(.03,pod.position.y-1.42);
+    guideColumn.position.y = 1.445 + tower/2;
+    guideColumn.scale.y = tower;
+    guideSleeve.position.y = 1.45 + tower*.45;
+    rotor.rotation.y = -seconds*.42 - charge*1.83;
+    const color = legendary ? 0xffb946 : 0x45baff;
+    const pulse = .9 + .1*Math.sin(seconds*4);
+    energy.emissive.setHex(color);
+    energy.emissiveIntensity = .38*pulse + charge*.51 + recoil*1.5;
+    lens.emissive.setHex(color);
+    lens.emissiveIntensity = .69*pulse + charge*1.4 + recoil*4.8;
+    amber.emissiveIntensity = .09 + primed*.4*(1-release);
+    spill.color.setHex(color);
+    spill.intensity = .55 + charge*1.2 + recoil*4.5;
   }
 
-  animate(0, 0);
-  return { group, animate };
+  animate(0,0);
+  return { group,animate };
 }
