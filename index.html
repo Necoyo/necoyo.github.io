@@ -7,8 +7,8 @@
   <meta name="description" content="Find your next hero pick and test your mouse sensitivity with Necoyo’s fan-made Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
   <link rel="stylesheet" href="/assets/tools.css">
-  <link rel="stylesheet" href="/assets/loot.css?v=courtyard">
-  <script defer src="/assets/loot.js?v=courtyard"></script>
+  <link rel="stylesheet" href="/assets/loot.css?v=tool-library">
+  <script defer src="/assets/loot.js?v=tool-library"></script>
 </head>
 <body>
   <nav class="tool-bar" aria-label="Site navigation"><div><a class="tools-home" href="/" aria-label="Overwatch Tools home"><span aria-hidden="true" class="home-icon">⌂</span> Overwatch Tools</a><div class="bar-links"><a href="#tools">Tool library</a><span class="maker">NECOYO</span></div></div></nav>
@@ -18,23 +18,6 @@
       <div class="wrap"><h1 id="page-title">Overwatch <span>Tools</span></h1><p>Find your next hero pick or fine-tune your mouse sensitivity before your next match.</p></div>
     </section>
     
-    <section id="loot" class="loot wrap" aria-labelledby="loot-title">
-      <div id="vault" class="vault" data-state="ready">
-        <h2 id="loot-title">Loot box</h2>
-        <div class="footage" aria-hidden="true">
-          <video id="opening-film" muted playsinline preload="auto" poster="/assets/loot/ready.webp" src="/assets/loot/opening.mp4"></video>
-        </div>
-        <div class="drops" id="drops"></div>
-        <button id="open-box" type="button"><span>Open loot box</span></button>
-      </div>
-      <details class="loot-notes"><summary>Drop chances &amp; artwork</summary>
-        <p>Each box reveals four different rewards. There’s a 0.01% chance of the fan-made Beachhardt skin alongside three sprays. Otherwise, all four are sprays drawn equally from the six below. This opening is a fan-site simulation.</p>
-        <p>Overwatch artwork by Blizzard Entertainment. See the <a href="https://giphy.com/gifs/playoverwatch-overwatch-blizzard-loot-box-SF5oLGs9psvVXHNYu0">opening footage</a> and the original spray files:</p>
-        <ul><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Reinhardt_Cute.png">Reinhardt Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Roadhog_Cute.png">Roadhog Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Wrecking_Ball_Cute.png">Wrecking Ball Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Winston_Cute.png">Winston Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Torbj%C3%B6rn_Pixel.png">Torbjörn Pixel</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Zenyatta_Pixel.png">Zenyatta Pixel</a></li></ul>
-      </details>
-      <p class="sr" id="announcement" role="status"></p>
-      <dialog id="inspect"><div class="inspect-stage"><img id="inspect-art" alt=""><p id="art-pending" hidden>Skin artwork pending</p></div><h3 id="inspect-name"></h3><p id="inspect-kind"></p><form method="dialog"><button>Close preview</button></form></dialog>
-    </section>
     <section class="library wrap" id="tools" aria-labelledby="library-title">
       <h2 id="library-title">Tool library</h2>
       <div class="cards">
@@ -51,6 +34,27 @@
           <div class="body"><h3>Hero Compare</h3><p>Compare heroes side by side.</p><span class="action status">Coming soon</span></div>
         </a>
       </div>
+    </section>
+    <section id="loot" class="loot wrap" aria-label="Loot box">
+      <button id="loot-launcher" type="button" aria-haspopup="dialog">
+        <img src="/assets/loot/crate-thumb.webp" alt="" width="44" height="42">
+        <span>Open loot box</span>
+      </button>
+      <dialog id="loot-viewer" aria-labelledby="loot-title">
+        <div class="viewer-bar"><h2 id="loot-title">Loot box</h2><form method="dialog"><button autofocus>Back to tools</button></form></div>
+        <div id="vault" class="vault" data-state="ready">
+          <video id="opening-film" muted playsinline preload="none" poster="/assets/loot/ready.webp" src="/assets/loot/opening.mp4" aria-hidden="true"></video>
+          <div class="drops" id="drops"></div>
+        </div>
+        <div class="viewer-actions"><button id="open-box" type="button" hidden>Open another box</button></div>
+        <details class="loot-notes"><summary>Drop chances &amp; artwork</summary>
+        <p>Each box reveals four different rewards. There’s a 0.01% chance of the fan-made Beachhardt skin alongside three sprays. Otherwise, all four are sprays drawn equally from the six below. This opening is a fan-site simulation.</p>
+        <p>Overwatch artwork by Blizzard Entertainment. See the <a href="https://giphy.com/gifs/playoverwatch-overwatch-blizzard-loot-box-SF5oLGs9psvVXHNYu0">opening footage</a> and the original spray files:</p>
+        <ul><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Reinhardt_Cute.png">Reinhardt Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Roadhog_Cute.png">Roadhog Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Wrecking_Ball_Cute.png">Wrecking Ball Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Winston_Cute.png">Winston Cute</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Torbj%C3%B6rn_Pixel.png">Torbjörn Pixel</a></li><li><a href="https://overwatch.weirdgloop.org/w/File:Spray_Zenyatta_Pixel.png">Zenyatta Pixel</a></li></ul>
+      </details>
+        <p class="sr" id="announcement" role="status"></p>
+      </dialog>
+      <dialog id="inspect" aria-labelledby="inspect-name"><div class="inspect-stage"><img id="inspect-art" alt=""><p id="art-pending" hidden>Skin artwork pending</p></div><h3 id="inspect-name"></h3><p id="inspect-kind"></p><form method="dialog"><button>Close preview</button></form></dialog>
     </section>
   </main>
   <footer><div class="wrap"><span>Fan-made tools by Necoyo</span><span>Overwatch is a trademark of Blizzard Entertainment.</span></div></footer>

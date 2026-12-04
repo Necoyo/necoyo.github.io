@@ -48,18 +48,23 @@ const film = byId("opening-film");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 film.pause();
 
-function playOpening() {
+function playOpening(signal) {
   if (reducedMotion.matches || film.error) return Promise.resolve();
   return new Promise(resolve => {
     // A stalled or unsupported video must never hold a rolled reward hostage.
+    let finished = false;
     const timeout = setTimeout(finish, 5500);
     function finish() {
+      if (finished) return;
+      finished = true;
+      signal.removeEventListener("abort", finish);
       clearTimeout(timeout);
       film.removeEventListener("ended", finish);
       film.removeEventListener("error", finish);
       film.pause();
       resolve();
     }
+    signal.addEventListener("abort", finish, {once:true});
     film.addEventListener("ended", finish, {once:true});
     film.addEventListener("error", finish, {once:true});
     film.currentTime = Number.isFinite(film.duration) ? film.duration * 0.30 : 0;
@@ -67,9 +72,28 @@ function playOpening() {
   });
 }
 
-openBox.addEventListener("click", async () => {
+const viewer = byId("loot-viewer");
+let opening;
+viewer.addEventListener("close", () => {
+  opening?.abort();
+  film.pause();
+  openBox.disabled = false;
+  openBox.hidden = true;
+  vault.dataset.state = "ready";
+});
+
+byId("loot-launcher").addEventListener("click", () => {
+  viewer.showModal();
+  revealBox();
+});
+openBox.addEventListener("click", revealBox);
+
+async function revealBox() {
   if (openBox.disabled) return;
   openBox.disabled = true;
+  openBox.hidden = true;
+  opening = new AbortController();
+  const {signal} = opening;
   const items = drawBox();
   const buttons = items.map((item, index) => {
     const button = document.createElement("button");
@@ -97,13 +121,15 @@ openBox.addEventListener("click", async () => {
   byId("drops").replaceChildren(...buttons);
   vault.dataset.state = "opening";
   byId("announcement").textContent = "Opening loot box.";
-  await playOpening();
+  await playOpening(signal);
+  if (signal.aborted || !viewer.open) return;
   vault.dataset.state = "landing";
   setTimeout(() => {
+    if (signal.aborted || !viewer.open) return;
     vault.dataset.state = "revealed";
     buttons.forEach(button => { button.disabled = false; });
     openBox.disabled = false;
-    openBox.firstElementChild.textContent = "Open another box";
+    openBox.hidden = false;
     if (document.activeElement === document.body) buttons[0].focus({preventScroll: true});
     const skinIndex = items.indexOf(legendary);
     if (skinIndex >= 0) {
@@ -112,4 +138,4 @@ openBox.addEventListener("click", async () => {
     }
     byId("announcement").textContent = "Revealed " + items.map(item => item.name).join(", ") + ". Select an item to inspect it.";
   }, reducedMotion.matches ? 0 : 920);
-});
+}

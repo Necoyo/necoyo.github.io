@@ -1,4 +1,4 @@
-/* Compact masthead leaves the opening and the tool links in view. */
+/* Home page masthead and tool library. */
 .tool-bar > div { min-height: 2.85rem; }
 .tool-bar .home-icon { width: 2.2rem; height: 1.9rem; }
 .hero .wrap { display: flex; align-items: center; gap: clamp(1rem, 3vw, 3rem); padding-block: clamp(.85rem, 2vw, 1.35rem); }
@@ -6,55 +6,53 @@
 .hero h1 span { display: inline; }
 .hero p { font-size: .94rem; max-width: 26rem; margin: 0; }
 .hero .sun { width: 7rem; }
-.loot { padding-top: 1.15rem; }
-.vault { isolation: isolate; overflow: hidden; position: relative; display: grid; align-items: center; justify-items: center; height: clamp(20rem, 48vh, 29rem); border: 1px solid #49566b; border-radius: .45rem; background: #222e3d; }
-.vault::before { content: ""; position: absolute; inset: -5px; z-index: -2; background: linear-gradient(0deg,#0b1528b8,transparent 58%,#10172866), url("/assets/loot/courtyard.webp") center 66% / cover; filter: blur(2px); }
-.vault::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background: linear-gradient(90deg,#0d1729a8,transparent 28% 72%,#0d17298c); }
-.vault h2 { position: absolute; top: 1rem; left: 1.35rem; z-index: 3; margin: 0; color: white; text-shadow: 0 2px 6px #10172a; font: italic 850 clamp(1.4rem,3vw,2.4rem)/1 var(--display); text-transform: uppercase; }
-.footage { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: opacity .32s ease; }
-.footage video { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: calc(100% - 2.5rem); width: auto; max-width: 100%; object-fit: contain; mask-image: linear-gradient(to right,transparent,#000 14% 86%,transparent); }
-#open-box { position: absolute; z-index: 2; left: 50%; bottom: .8rem; transform: translateX(-50%); width: min(100%,30rem); height: 86%; display: flex; align-items: end; justify-content: center; border: 0; background: transparent; padding: 0; }
-.loot button { font: inherit; color: inherit; cursor: pointer; }
-#open-box span,.loot dialog button { display: inline-block; border: 1px solid #fff4; border-radius: .18rem; padding: .55rem 1.35rem; color: #172338; background: #ffc073; text-transform: uppercase; letter-spacing: .035em; font-weight: 800; box-shadow: 0 .2rem .75rem #1119; }
-#open-box:hover span,#open-box:focus-visible span { background: #ffdaaa; }
-.loot :focus-visible { outline: 3px solid #aaf2ff; outline-offset: 3px; }
-#open-box:focus-visible { outline-offset: -4px; }
-.vault[data-state="opening"] #open-box,.vault[data-state="landing"] #open-box { visibility: hidden; }
-.vault[data-state="revealed"] #open-box { height: auto; width: auto; white-space: nowrap; }
-.vault[data-state="landing"] .footage,.vault[data-state="revealed"] .footage { opacity: 0; }
-.drops { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: clamp(.4rem,2vw,1.8rem); width: min(92%,60rem); padding-top: 1rem; visibility: hidden; }
+
+.library { padding-block: clamp(1.25rem,3vw,2.4rem) 1rem; }
+.loot { display: flex; justify-content: center; padding-block: .3rem 1.6rem; }
+.loot button { font: inherit; cursor: pointer; color: inherit; }
+.loot :focus-visible { outline: 2px solid #9aebff; outline-offset: 3px; }
+#loot-launcher { display: inline-flex; align-items: center; gap: .55rem; min-height: 48px; padding: .2rem .85rem .2rem .4rem; border: 1px solid #35445a; border-radius: .3rem; background: #19273a; color: #d3deeb; font-size: .9rem; font-weight: 650; }
+#loot-launcher:hover { background: #223247; border-color: #8496ac; }
+#loot-launcher img { width: 40px; height: auto; clip-path: polygon(2% 12%,25% 4%,53% 1%,73% 6%,98% 17%,96% 86%,33% 98%,24% 95%,4% 72%); }
+.loot dialog { padding: 0; width: min(27rem,calc(100% - 1.75rem)); max-height: 92dvh; overflow-y: auto; color: #eff5fd; background: #162234; border: 1px solid #46566a; border-radius: .45rem; }
+.loot dialog::backdrop { background: #070e19c9; }
+.viewer-bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .6rem .9rem; }
+.viewer-bar h2 { font-size: 1.25rem; margin: 0; }
+.viewer-bar button,.viewer-actions button,#inspect button { border: 1px solid #506277; border-radius: .25rem; background: #213248; padding: .4rem .7rem; font-size: .9rem; font-weight: 650; }
+.viewer-bar button:hover,.viewer-actions button:hover,#inspect button:hover { background: #31455b; }
+.vault { position: relative; display: grid; aspect-ratio: 480/476; width: min(100%,52vh); margin: auto; overflow: hidden; background: #121b29; }
+.vault video,.drops { grid-area: 1/1; width: 100%; height: 100%; min-height: 0; }
+.vault video { object-fit: contain; }
+.drops { display: grid; visibility: hidden; grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: .6rem; padding: .75rem; }
+[data-state="landing"] video,[data-state="revealed"] video { visibility: hidden; }
 [data-state="landing"] .drops,[data-state="revealed"] .drops { visibility: visible; }
-.drop { --rarity: #8ce2ff; --art-height: clamp(4.5rem,11vw,9rem); min-width: 0; position: relative; text-align: center; border: 0; border-radius: .25rem; background: transparent; padding: .3rem; text-shadow: 0 1px 5px #000; }
-.drop.legendary { --rarity: #ffcc65; }
-.drop img,.legend-mark { position: relative; z-index: 1; width: 100%; height: var(--art-height); display: block; object-fit: contain; filter: drop-shadow(0 3px 4px #18213599); }
-.legend-mark { display: grid; place-content: center; color: var(--rarity); font-size: 4rem; }
-.drop::before { content: ""; position: absolute; left: 9%; right: 9%; top: calc(var(--art-height) - .55rem); height: clamp(.78rem,2vw,1.3rem); border-radius: 50%; border: 2px solid #bec6d2; background: radial-gradient(ellipse,#f3fbff,var(--rarity) 47%,#526070 53%,#222c3b 68%,#9296a0 82%); box-shadow: 0 4px 0 #323844,0 6px 6px #101b2c,0 1px 1.3rem var(--rarity); }
-.drop:hover img,.drop:focus-visible img { transform: translateY(-4px); }
-.drop strong,.drop small { display: table; margin: auto; background: #162235e8; padding: .12rem .45rem; line-height: 1.2; }
-.drop strong { margin-top: 1.1rem; font-size: clamp(.85rem,1.6vw,1.05rem); }
-.drop small { color: var(--rarity); font-size: .78rem; }
-[data-state="landing"] .drop { animation: touchdown .55s var(--delay) both; }
-@keyframes touchdown { from { opacity: 0; transform: translateY(-5rem) scale(.8); } 75% { opacity: 1; transform: translateY(.25rem); } to { transform: none; } }
-.loot-notes { margin-top: .6rem; color: var(--muted); font-size: .86rem; }
+.drop { min-width: 0; display: grid; align-content: center; justify-items: center; background: #1c2a3d; border: 1px solid #38485b; padding: .3rem; border-radius: .25rem; }
+.drop:enabled:hover { background: #26384b; border-color: #87c6d6; }
+.drop img,.legend-mark { width: 100%; height: min(11vh,5.75rem); object-fit: contain; }
+.legend-mark { display: grid; place-items: center; color: #ffce6b; font-size: 2.4rem; }
+.drop strong { font-size: clamp(.78rem,2.5vw,.94rem); line-height: 1.15; }
+.drop small { font-size: .76rem; color: #acbed1; }
+.drop.legendary { border-color: #ca9f5c; }
+[data-state="landing"] .drop { animation: settle .3s var(--delay) both; }
+@keyframes settle { from { opacity: 0; transform: translateY(-.45rem); } }
+.viewer-actions { text-align: center; }
+.viewer-actions button { margin: .65rem auto 0; }
+.loot-notes { margin: .7rem .9rem; font-size: .82rem; color: #c1ccda; }
 .loot-notes summary { cursor: pointer; width: fit-content; }
-.loot-notes p { max-width: 58rem; margin: .55rem 0; }
-.loot-notes ul { display: flex; flex-wrap: wrap; gap: .35rem 1rem; padding: 0; margin: .4rem 0; list-style: none; }
-.library { padding-block: 1.3rem 2.5rem; }
+.loot-notes p { margin: .55rem 0; }
+.loot-notes ul { display: flex; flex-wrap: wrap; column-gap: .85rem; padding: 0; list-style: none; }
+#inspect { width: min(22rem,90vw); padding: .9rem; text-align: center; }
+.inspect-stage { display: grid; place-items: center; background: #1b2b3d; min-height: 8rem; }
+.inspect-stage img { width: 100%; height: min(35vh,16rem); object-fit: contain; }
+.inspect-stage.gold { background: #3e352b; }
+#inspect h3,#inspect form { margin-top: .75rem; }
 .sr { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
-.loot dialog { width: min(28rem,90vw); padding: 1rem; text-align: center; background: #17263a; color: #eef5ff; border: 1px solid #55758b; border-radius: .5rem; }
-.loot dialog::backdrop { background: #07101bd9; }
-.inspect-stage { display: grid; place-items: center; height: min(45vh,25rem); margin-bottom: 1rem; border-radius: .3rem; background: radial-gradient(ellipse at 50% 80%,#476582,#19283e 75%); }
-.inspect-stage img { width: 90%; height: 92%; object-fit: contain; min-height: 0; }
-.inspect-stage.gold { background: radial-gradient(ellipse at 50% 80%,#aa7435,#272d3e 75%); }
-.loot dialog button { margin-top: 1rem; }
 @media(max-width:40rem) {
   .hero .wrap { display: block; padding-block: .8rem; }
   .hero p { margin-top: .3rem; font-size: .87rem; }
-  .vault { height: 23rem; }.vault h2 { top: .8rem; left: .85rem; }
-  .footage video { mask-image: none; }
-  .drops { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .6rem; padding-top: 0; }
-  .drop { --art-height: 3.7rem; }.drop strong { margin-top: .65rem; }
+  .library .body { padding: .85rem; }
+  .library .body p { margin-block: .35rem .55rem; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .vault *, .vault *::before { animation-duration: 0s!important; transition: none!important; }
+  [data-state="landing"] .drop { animation: none; }
 }
