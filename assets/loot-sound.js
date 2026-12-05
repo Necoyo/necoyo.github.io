@@ -1,4 +1,4 @@
-import { landAt, releaseAt } from "./loot-motion.js?v=6";
+import { landAt, releaseAt } from "./loot-motion.js?v=8";
 
 let audio;
 let output;

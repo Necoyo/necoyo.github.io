@@ -1,6 +1,6 @@
 import * as THREE from "./loot/three.module.min.js";
 import { createCrate } from "./loot-crate.js?v=4";
-import { releaseAt, launchAt, landAt } from "./loot-motion.js?v=6";
+import { releaseAt, launchAt, landAt } from "./loot-motion.js?v=8";
 import { createEruption } from "./loot-eruption.js";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
@@ -82,7 +82,8 @@ export function createScene(canvas, vault) {
   const eruption = createEruption(THREE);
   scene.add(eruption.root);
 
-  const discGeometry = new THREE.CylinderGeometry(.257,.285,.087,32);
+  const discDiameter = .57;
+  const discGeometry = new THREE.CylinderGeometry(.257,discDiameter/2,.087,32);
   const coreGeometry = new THREE.CylinderGeometry(.21,.21,.012,32);
   const rimGeometry = new THREE.TorusGeometry(.238,.015,8,28);
   const trailGeometry = new THREE.CylinderGeometry(.12,.008,1,12,1,true);
@@ -152,10 +153,10 @@ export function createScene(canvas, vault) {
   function moveCamera(legendary,openingAge) {
     const narrow = ratio < 1.33;
     const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
-    const rise = ease(clamp((openingAge-releaseAt+.34)/.49,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
+    const rise = ease(clamp((openingAge-releaseAt+.34)/.49,0,1)) * (1-ease(clamp((openingAge-releaseAt-.75)/.96,0,1)));
     const recoilAge = openingAge-releaseAt;
     const recoil = recoilAge >= 0 && recoilAge < .35 ? Math.sin(recoilAge*31)*Math.exp(-recoilAge*13) : 0;
-    const lift = ease(clamp((recoilAge+.13)/.72,0,1)) * (1-ease(clamp((recoilAge-.92)/1.20,0,1)));
+    const lift = ease(clamp((recoilAge+.13)/.72,0,1)) * (1-ease(clamp((recoilAge-.75)/1,0,1)));
     if (lift !== floorLift) {
       vault.style.setProperty("--loot-camera-lift",lift);
       floorLift = lift;
@@ -180,7 +181,7 @@ export function createScene(canvas, vault) {
 
   function flightPosition(vector,progress,destination,index) {
     const fan = index-1.5;
-    const spread = ease(clamp((progress-.26)/.74,0,1));
+    const spread = ease(clamp((progress-.17)/.83,0,1));
     const apex = 4.65+.14*index;
     const descent = clamp((progress-.37)/.63,0,1);
     const upstroke = progress < .37
@@ -219,11 +220,17 @@ export function createScene(canvas, vault) {
     }
     eruption.render(playing ? burstAge : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
     for (const [i,{disc,material,trail}] of discs.entries()) {
-      const progress = (elapsed-launchAt(i))/(landAt(i)-launchAt(i));
+      const airborne = elapsed-launchAt(i);
+      const progress = airborne/(landAt(i)-launchAt(i));
       const destination = landingPoints[i];
       disc.visible = trail.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
       if (!disc.visible) continue;
       flightPosition(disc.position,progress,destination,i);
+      const growth = 1-Math.pow(1-clamp(airborne/.15,0,1),3);
+      const launchScale = .72+growth*1.04;
+      const landingScale = destination.width*camera.right*2/discDiameter;
+      const scale = THREE.MathUtils.lerp(launchScale,landingScale,ease(clamp((progress-.78)/.22,0,1)));
+      disc.scale.setScalar(scale);
       flightPosition(previous,Math.max(0,progress-.015),destination,i);
       direction.subVectors(disc.position,previous);
       const trailLength = clamp(direction.length()*33,.18,progress < .31 ? 1.58 : 1.08);
@@ -233,7 +240,9 @@ export function createScene(canvas, vault) {
         trail.position.copy(disc.position).addScaledVector(direction,-trailLength*.53);
       }
       trail.scale.y = trailLength;
-      disc.rotation.set(Math.sin(progress*Math.PI)*6.2,progress*7,(i-1.5)*.3*Math.sin(progress*Math.PI));
+      trail.scale.x = trail.scale.z = launchScale;
+      const level = 1-ease(clamp((progress-.86)/.14,0,1));
+      disc.rotation.set(Math.sin(progress*Math.PI)*6.2*level,progress*7,(i-1.5)*.3*Math.sin(progress*Math.PI)*level);
       trail.material.opacity = .61 * (1-.52*progress);
       trail.material.color.setHex(TIER_LIGHTS[tiers[i]]);
       material.color.setHex(TIER_LIGHTS[tiers[i]]);

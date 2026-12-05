@@ -1,5 +1,5 @@
-import { landAt, revealComplete } from "./loot-motion.js?v=6";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=6";
+import { landAt, revealComplete } from "./loot-motion.js?v=8";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=8";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -84,7 +84,7 @@ new ResizeObserver(() => {
 reduced.addEventListener("change",requestFrame);
 sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=7").then(({createScene}) => {
+import("./loot-scene.js?v=8").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -171,7 +171,8 @@ function measureLandings() {
     const base = button.children[1].getBoundingClientRect();
     return {
       x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
-      y:.5-(base.y + base.height/2 - bounds.y)/bounds.height
+      y:.5-(base.y + base.height/2 - bounds.y)/bounds.height,
+      width:base.width/bounds.width
     };
   });
 }
