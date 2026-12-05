@@ -48,7 +48,7 @@ export function createScene(canvas, vault) {
   scene.environmentIntensity = .76;
 
   const crate = createCrate(THREE);
-  crate.group.scale.set(.98,1.10,.96);
+  crate.group.scale.set(.98,1.22,.96);
   scene.add(crate.group);
   const glow = new THREE.PointLight(0x88ccff,0,10,2);
   glow.position.set(0,2.9,1);
@@ -174,14 +174,14 @@ export function createScene(canvas, vault) {
     const narrow = ratio < 1.33;
     const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
     const rise = ease(clamp((openingAge-releaseAt+.34)/.59,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
-    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? .99 : .94);
+    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? 1.26 : 1.22);
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
     camera.top = size / 2;
     camera.bottom = -camera.top;
     camera.near = .1;
     camera.far = 35;
-    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.16+.58*rise;
+    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.27+.62*rise;
     mark.set(0,aimY,0);
     const forward = legendary ? skinView : crateView;
     side.crossVectors(worldUp,forward).normalize();
@@ -229,7 +229,7 @@ export function createScene(canvas, vault) {
     plume.visible = playing && burstAge > -.12 && burstAge < .74;
     if (plume.visible) {
       const rising = clamp((burstAge+.12)/.22,0,1);
-      plume.position.set(0,1.66,0);
+      plume.position.set(0,1.76,0);
       plume.scale.set(.5 + .55*rising,1.0 + 1.49*rising,1);
       plume.material.color.copy(glow.color);
       plume.material.opacity = .94 * rising * (1-clamp(burstAge/.74,0,1));
