@@ -1,5 +1,5 @@
-import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=11";
-import { playLootAudio, prepareLootAudio, setLootAudio } from "./loot-sound.js?v=12";
+import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=14";
+import { playLootAudio, prepareLootAudio, setLootAudio } from "./loot-sound.js?v=14";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -39,7 +39,6 @@ const sound = byId("loot-audio");
 const guide = byId("loot-guide");
 const announcement = byId("announcement");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-vault.style.setProperty("--loot-release",`${releaseAt}s`);
 
 let scene;
 let items = [];
@@ -53,6 +52,7 @@ let legendaryModelReady;
 let activeDrop;
 let boxNumber = 0;
 let landingPoints = [];
+let preparing = false;
 
 function render(time) {
   frame = 0;
@@ -93,7 +93,7 @@ sound.addEventListener("change",() => {
   if (sound.checked) prepareLootAudio();
 });
 
-import("./loot-scene.js?v=11").then(({createScene}) => {
+import("./loot-scene.js?v=14").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -191,8 +191,8 @@ function measureLandings() {
   });
 }
 
-function startOpening() {
-  if (state === "opening") return;
+async function startOpening() {
+  if (preparing || state === "opening") return;
   boxNumber++;
   feature.hidden = true;
   nextBox.disabled = true;
@@ -201,22 +201,38 @@ function startOpening() {
   const gotGold = items.some(item => item.rarity === "legendary");
   vault.dataset.gold = String(gotGold);
   vault.dataset.solo = String(gotBeachhardt);
+  vault.style.setProperty("--loot-release",`${gotBeachhardt ? beachhardtOpening.release : releaseAt}s`);
   const buttons = items.map(buildDrop);
   drops.replaceChildren(...buttons);
   drops.hidden = false;
   if (scene && gotBeachhardt) legendaryModelReady ||= scene.prepareKnight().catch(() => false);
   guide.textContent = "Opening…";
   announcement.textContent = "Opening loot box.";
+  const instant = reduced.matches;
+  let playingFullAudio = false;
+  if (sound.checked) {
+    preparing = true;
+    try {
+      const playback = playLootAudio(items.map(item => item.rarity),instant);
+      if (gotBeachhardt) playingFullAudio = await playback;
+    } catch { /* Opening stays usable without audio. */ }
+    finally { preparing = false; }
+  }
   setState("opening");
   measureLandings();
-  const instant = reduced.matches;
-  if (sound.checked) {
-    try { playLootAudio(items.map(item => item.rarity),instant); } catch { /* Opening stays usable without audio. */ }
+
+  const currentBox = boxNumber;
+  const resultsDelay = instant ? 0 : revealComplete(items.length,gotBeachhardt)*1000;
+  if (playingFullAudio) {
+    setTimeout(() => {
+      if (boxNumber === currentBox) nextBox.disabled = false;
+    },(beachhardtOpening.audioDuration+.03)*1000);
   }
+
   buttons.forEach((button,index) => {
     const arrive = () => { button.dataset.arrived = "true"; };
     if (instant) arrive();
-    else setTimeout(arrive,landAt(index)*1000);
+    else setTimeout(arrive,landAt(index,gotBeachhardt)*1000);
   });
 
   setTimeout(() => {
@@ -230,14 +246,13 @@ function startOpening() {
       nextBox.focus({preventScroll:true});
     }
     if (gotBeachhardt) {
-      const currentBox = boxNumber;
       setTimeout(() => {
         if (boxNumber !== currentBox) return;
         if (state === "drops") showFeature(legendary,buttons[0]);
-        nextBox.disabled = false;
+        if (!playingFullAudio) nextBox.disabled = false;
       },instant ? 0 : 230);
     }
-  },instant ? 0 : revealComplete(items.length)*1000);
+  },resultsDelay);
 }
 
 openBox.addEventListener("click",startOpening);

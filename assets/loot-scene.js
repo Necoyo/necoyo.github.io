@@ -1,6 +1,6 @@
 import * as THREE from "./loot/three.module.min.js";
 import { createCrate } from "./loot-crate.js?v=4";
-import { releaseAt, launchAt, landAt } from "./loot-motion.js?v=11";
+import { beachhardtOpening, beachhardtSceneTime, releaseAt, launchAt, landAt } from "./loot-motion.js?v=14";
 import { createEruption } from "./loot-eruption.js";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
@@ -204,11 +204,12 @@ export function createScene(canvas, vault) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
-    const shift = moveCamera(showingSkin,playing ? elapsed : -1);
-    const burstAge = elapsed - releaseAt;
-    const retreat = playing ? ease(clamp((burstAge-.21)/.29,0,1)) : 0;
+    const sceneAge = solo ? beachhardtSceneTime(elapsed) : elapsed;
+    const shift = moveCamera(showingSkin,playing ? sceneAge : -1);
+    const burstAge = elapsed - (solo ? beachhardtOpening.release : releaseAt);
+    const retreat = playing ? ease(clamp((sceneAge-releaseAt-.21)/.29,0,1)) : 0;
     const progress = !playing ? 0 : burstAge < 0
-      ? .565 * clamp(elapsed/releaseAt,0,1)
+      ? .565 * clamp(sceneAge/releaseAt,0,1)
       : .565 + .435 * (1-Math.pow(1-clamp(burstAge/.17,0,1),2.6));
     const goldenBurst = legendary && burstAge >= 0;
     crate.group.visible = state === "ready" || (playing && retreat < .995);
@@ -217,7 +218,7 @@ export function createScene(canvas, vault) {
     const kick = playing && burstAge >= 0 && burstAge < .15 ? Math.sin(Math.PI*burstAge/.15)*.10 : 0;
     crate.group.position.y = kick-retreat*2.65;
     if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
-    const charge = playing ? ease(clamp((elapsed-.12)/(releaseAt-.12),0,1)) : 0;
+    const charge = playing ? ease(clamp((sceneAge-.12)/(releaseAt-.12),0,1)) : 0;
     const blast = playing && burstAge >= 0 ? Math.exp(-burstAge*9) : 0;
     glow.color.setHex(goldenBurst ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
     glow.intensity = (solo ? 98 : 83) * blast + 10 * charge * (1-retreat) * (1-blast);
@@ -229,7 +230,7 @@ export function createScene(canvas, vault) {
     }
     eruption.render(playing ? burstAge*1.5 : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
     for (const [i,{disc,material,trail}] of discs.entries()) {
-      const airborne = elapsed-launchAt(i);
+      const airborne = sceneAge-launchAt(i);
       const progress = airborne/(landAt(i)-launchAt(i));
       const destination = landingPoints[i];
       disc.visible = trail.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
