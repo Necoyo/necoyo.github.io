@@ -1,16 +1,9 @@
 import { landAt, revealComplete } from "./loot-motion.js";
 import { playLootAudio, setLootAudio } from "./loot-sound.js";
+import { rewardPools } from "./loot-catalog.js";
 
-const sprays = [
-  ["reinhardt_cute","Reinhardt · Cute"], ["roadhog_cute","Roadhog · Cute"],
-  ["wrecking_ball_cute","Wrecking Ball · Cute"], ["winston_cute","Winston · Cute"],
-  ["torbjorn_pixel","Torbjörn · Pixel"], ["zenyatta_pixel","Zenyatta · Pixel"]
-].map(([file,name]) => ({name,kind:"Spray",rarity:"common",art:"/assets/loot/" + file + ".webp"}));
-const rareIcons = ["Pachimari","Training Bot","Ramen","Happy Squid"].map(name => ({
-  name,kind:"Player icon",rarity:"rare",art:"/assets/loot/" + name.replaceAll(" ","_") + ".webp"
-}));
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
-const rarityLabel = {common:"Common",rare:"Rare",legendary:"Legendary"};
+const rarityLabel = {common:"Common",rare:"Rare",epic:"Epic",legendary:"Legendary"};
 
 function randomBelow(limit) {
   const capacity = 0x100000000;
@@ -21,11 +14,13 @@ function randomBelow(limit) {
 }
 
 export function drawBox(roll = randomBelow) {
-  const hasLegendary = roll(10000) === 0;
-  const pool = sprays.slice();
-  const result = Array.from({length:3},() => pool.splice(roll(pool.length),1)[0]);
-  result.push(hasLegendary ? legendary : rareIcons[roll(rareIcons.length)]);
-  return result;
+  const legendaryTicket = roll(10000);
+  const hasEpic = roll(10000) < 2193;
+  const common = rewardPools.common.slice();
+  const takeCommon = () => common.splice(roll(common.length),1)[0];
+  const pick = tier => rewardPools[tier][roll(rewardPools[tier].length)];
+  const last = legendaryTicket === 0 ? legendary : pick(legendaryTicket < 510 ? "legendary" : "rare");
+  return [takeCommon(),takeCommon(),hasEpic ? pick("epic") : takeCommon(),last];
 }
 
 const byId = id => document.getElementById(id);
@@ -61,7 +56,7 @@ function render(time) {
   const elapsed = (time - stateStart) / 1000;
   scene.render({
     state, elapsed, time:time/1000, turn,
-    legendary:items.includes(legendary), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
+    legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
   });
   if (!reduced.matches && (state === "ready" || state === "opening" ||
       (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
@@ -89,7 +84,7 @@ new ResizeObserver(() => {
 reduced.addEventListener("change",requestFrame);
 sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=3").then(({createScene}) => {
+import("./loot-scene.js?v=4").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -107,6 +102,7 @@ function buildDrop(item) {
   if (item.art) {
     art.src = item.art;
     art.alt = "";
+    art.addEventListener("error",() => { art.style.visibility = "hidden"; },{once:true});
   } else {
     art.className = "legend-mark";
     art.textContent = "◆";
@@ -132,7 +128,10 @@ function showFeature(item,button) {
   byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
   byId("feature-name").textContent = item.name;
   const help = byId("feature-help");
-  help.textContent = gold ? "1 in 10,000 · Drag or use the arrows to rotate" : "";
+  help.textContent = gold ? "1 in 10,000 · Drag or use the arrows to rotate" : item.hero;
+  const source = byId("feature-source");
+  source.hidden = !item.url;
+  if (item.url) source.href = item.url;
   const artwork = byId("feature-art");
   artwork.hidden = !item.art;
   if (item.art) artwork.src = item.art;
@@ -181,12 +180,13 @@ openBox.addEventListener("click",() => {
   if (state !== "ready") return;
   boxNumber++;
   items = drawBox();
-  const gotGold = items.includes(legendary);
+  const gotBeachhardt = items.includes(legendary);
+  const gotGold = items.some(item => item.rarity === "legendary");
   vault.dataset.gold = String(gotGold);
   const buttons = items.map(buildDrop);
   drops.replaceChildren(...buttons);
   drops.hidden = false;
-  if (scene && gotGold) legendaryModelReady ||= scene.prepareKnight().catch(() => false);
+  if (scene && gotBeachhardt) legendaryModelReady ||= scene.prepareKnight().catch(() => false);
   guide.textContent = "Opening…";
   announcement.textContent = "Opening loot box.";
   setState("opening");
@@ -208,7 +208,7 @@ openBox.addEventListener("click",() => {
     announcement.textContent = items.map(item => rarityLabel[item.rarity] + " " + item.name).join(", ");
     setState("drops");
     if (document.activeElement === document.body || document.activeElement === openBox) buttons[0].focus({preventScroll:true});
-    if (gotGold) {
+    if (gotBeachhardt) {
       const currentBox = boxNumber;
       setTimeout(() => {
         if (boxNumber === currentBox && state === "drops") showFeature(legendary,buttons[3]);

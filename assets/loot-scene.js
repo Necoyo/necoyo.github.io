@@ -1,8 +1,8 @@
 import * as THREE from "./loot/three.module.min.js";
-import { createCrate } from "./loot-crate.js?v=3";
+import { createCrate } from "./loot-crate.js?v=4";
 import { crateOpenBy, releaseAt, launchAt, landAt } from "./loot-motion.js";
 
-const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,legendary:0xffb84f };
+const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
 const clamp = THREE.MathUtils.clamp;
 const ease = t => t * t * (3 - 2 * t);
 
@@ -14,16 +14,17 @@ export function createScene(canvas, vault) {
   renderer.toneMappingExposure = 1.06;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const forward = new THREE.Vector3(3.55,3.35,7.1).normalize();
-  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
-  const up = new THREE.Vector3().crossVectors(forward,side).normalize();
+  const crateView = new THREE.Vector3(-3.85,2.38,7.48).normalize();
+  const skinView = new THREE.Vector3(3.55,3.35,7.1).normalize();
+  const side = new THREE.Vector3();
+  const up = new THREE.Vector3();
   const mark = new THREE.Vector3();
   scene.add(new THREE.HemisphereLight(0xbad7f3,0x33415b,1.52));
-  const key = new THREE.DirectionalLight(0xfff0db,3.1);
-  key.position.set(-4,7,5);
+  const key = new THREE.DirectionalLight(0xfff2e7,3.35);
+  key.position.set(1.5,7,5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x8bcfff,3.1);
-  rim.position.set(1,4,-5);
+  const rim = new THREE.DirectionalLight(0x9ebeff,2.1);
+  rim.position.set(-5,4,-2);
   scene.add(rim);
 
   // Softboxes give the crate's metal a broad reflection instead of a flat tint.
@@ -47,6 +48,7 @@ export function createScene(canvas, vault) {
   scene.environmentIntensity = .76;
 
   const crate = createCrate(THREE);
+  crate.group.scale.set(.98,1.10,.96);
   scene.add(crate.group);
   const glow = new THREE.PointLight(0x88ccff,0,10,2);
   glow.position.set(0,2.9,1);
@@ -56,15 +58,16 @@ export function createScene(canvas, vault) {
   gradient.width = gradient.height = 96;
   const ctx = gradient.getContext("2d");
   const fade = ctx.createRadialGradient(48,48,1,48,48,47);
-  fade.addColorStop(0,"#030614dc");
-  fade.addColorStop(.52,"#0306148a");
-  fade.addColorStop(1,"#03061400");
+  fade.addColorStop(0,"#12162aed");
+  fade.addColorStop(.52,"#12162aa3");
+  fade.addColorStop(1,"#12162a00");
   ctx.fillStyle = fade;
   ctx.fillRect(0,0,96,96);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(5.1,4.2),new THREE.MeshBasicMaterial({
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(4.05,3.45),new THREE.MeshBasicMaterial({
     map:new THREE.CanvasTexture(gradient),transparent:true,depthWrite:false
   }));
   shadow.rotation.x = -Math.PI / 2;
+  shadow.position.x = -.12;
   shadow.position.y = .008;
   scene.add(shadow);
 
@@ -170,16 +173,19 @@ export function createScene(canvas, vault) {
   function moveCamera(legendary,openingAge) {
     const narrow = ratio < 1.33;
     const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
-    const rise = ease(clamp((openingAge-releaseAt)/.68,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
-    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? .61 : .39);
+    const rise = ease(clamp((openingAge-releaseAt+.34)/.59,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
+    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? .99 : .94);
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
     camera.top = size / 2;
     camera.bottom = -camera.top;
     camera.near = .1;
     camera.far = 35;
-    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.02+.27*rise;
+    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.16+.58*rise;
     mark.set(0,aimY,0);
+    const forward = legendary ? skinView : crateView;
+    side.crossVectors(worldUp,forward).normalize();
+    up.crossVectors(forward,side).normalize();
     camera.position.copy(forward).multiplyScalar(10).add(mark);
     camera.lookAt(mark);
     camera.updateProjectionMatrix();

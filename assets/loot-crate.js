@@ -1,5 +1,5 @@
 /**
- * Rigid freight crate with a two-part lid, sliding locks, and lift pistons.
+ * Rigid freight crate with a rear-hinged cap, sliding lock, and lift pistons.
  * The scene owns positioning, visibility, and the light outside the case.
  */
 export function createCrate(THREE) {
@@ -11,15 +11,15 @@ export function createCrate(THREE) {
   const material = (color, roughness, metalness) => (
     new THREE.MeshStandardMaterial({color,roughness,metalness})
   );
-  const ivory = material(0xc5c8c3,.58,.14);
-  const ash = material(0x758594,.51,.31);
-  const dark = material(0x474e54,.54,.42);
-  const bumper = material(0x282e35,.66,.23);
+  const ivory = material(0xd0cec7,.49,.11);
+  const ash = material(0x8795a4,.48,.33);
+  const dark = material(0x6a6d6c,.43,.33);
+  const bumper = material(0x3c474c,.59,.28);
   const seal = material(0x161b22,.88,.04);
   const rail = material(0x71819b,.39,.61);
   const brightRail = material(0x9ca5b0,.37,.47);
-  const amber = material(0xb87939,.43,.48);
-  const latchBlue = material(0x20728e,.42,.49);
+  const amber = material(0xdf8a34,.43,.36);
+  const latchBlue = material(0x2785a7,.39,.33);
   const glow = new THREE.MeshStandardMaterial({
     color:0x50acbc, emissive:0x2698c8, emissiveIntensity:.42, metalness:.24, roughness:.37
   });
@@ -32,13 +32,56 @@ export function createCrate(THREE) {
     return [[-x+cut,-y],[x-cut,-y],[x,-y+cut],[x,y-cut],[x-cut,y],[-x+cut,y],[-x,y-cut],[-x,-y+cut]];
   }
 
-  function beveled(parent,points,depth,radius,finish,x=0,y=0,z=0,taper=0) {
+  function softenBevels(geometry) {
+    const side=geometry.groups.find(group=>group.materialIndex===1);
+    if (!side) return;
+    const {position,normal}=geometry.attributes;
+    const corners=new Map();
+    for (let i=side.start;i<side.start+side.count;i++) {
+      const key=[position.getX(i),position.getY(i),position.getZ(i)].map(value=>Math.round(value*1e5)).join(':');
+      const copies=corners.get(key) ?? [];
+      copies.push(i);
+      corners.set(key,copies);
+    }
+    const from=new THREE.Vector3();
+    const to=new THREE.Vector3();
+    const sum=new THREE.Vector3();
+    const original=normal.clone();
+    for (const copies of corners.values()) {
+      for (const i of copies) {
+        from.fromBufferAttribute(original,i);
+        sum.set(0,0,0);
+        for (const j of copies) {
+          to.fromBufferAttribute(original,j);
+          if (from.dot(to)>.8) sum.add(to);
+        }
+        sum.normalize();
+        normal.setXYZ(i,sum.x,sum.y,sum.z);
+      }
+    }
+    normal.needsUpdate=true;
+  }
+
+  function octagon(radius,x,y) {
+    return Array.from({length:8},(_,i) => {
+      const angle=Math.PI*(i+.5)/4;
+      return [x+radius*Math.cos(angle),y+radius*Math.sin(angle)];
+    });
+  }
+
+  function beveled(parent,points,depth,radius,finish,x=0,y=0,z=0,taper=0,hole) {
     const shape = new THREE.Shape();
     points.forEach(([px,py],i) => i ? shape.lineTo(px,py) : shape.moveTo(px,py));
     shape.closePath();
+    if (hole) {
+      const path=new THREE.Path();
+      hole.forEach(([px,py],i) => i ? path.lineTo(px,py) : path.moveTo(px,py));
+      path.closePath();
+      shape.holes.push(path);
+    }
     const geometry = new THREE.ExtrudeGeometry(shape,{
       depth:depth-radius*2, bevelEnabled:true, bevelThickness:radius, bevelSize:radius,
-      bevelSegments:4, steps:1
+      bevelSegments:5, steps:1
     });
     geometry.translate(0,0,radius);
     if (taper) {
@@ -49,6 +92,7 @@ export function createCrate(THREE) {
       }
       geometry.computeVertexNormals();
     }
+    softenBevels(geometry);
     const mesh=new THREE.Mesh(geometry,finish);
     mesh.position.set(x,y,z);
     parent.add(mesh);
@@ -59,8 +103,8 @@ export function createCrate(THREE) {
     return beveled(parent,corners(w,h,cut),depth,radius,finish,x,y,z);
   }
 
-  function deck(parent,w,d,cut,height,radius,finish,y,x=0,z=0,taper=0) {
-    const item=beveled(parent,corners(w,d,cut),height,radius,finish,x,y,z,taper);
+  function deck(parent,w,d,cut,height,radius,finish,y,x=0,z=0,taper=0,hole) {
+    const item=beveled(parent,corners(w,d,cut),height,radius,finish,x,y,z,taper,hole);
     item.rotation.x=-Math.PI/2;
     return item;
   }
@@ -72,50 +116,52 @@ export function createCrate(THREE) {
     return item;
   }
 
-  // The straight sides, black seam and tall, matte lid give the case its silhouette.
-  deck(body,2.4,2.20,.135,.16,.045,bumper,.0);
-  deck(body,2.46,2.26,.15,.78,.062,dark,.106,0,0,-.021);
-  deck(body,2.45,2.25,.14,.12,.038,bumper,.842);
-  deck(body,2.39,2.21,.145,.095,.025,seal,.933);
-  deck(body,2.19,2.012,.115,.067,.018,rail,.983);
-  deck(body,1.98,1.83,.13,.057,.024,bumper,1.017);
-  deck(body,1.82,1.60,.14,.019,.005,emitter,1.066);
+  // The lower case is a continuous cast shell, interrupted by one service spine.
+  deck(body,2.43,2.19,.14,.15,.042,bumper,0);
+  deck(body,2.45,2.23,.135,.996,.087,dark,.058,0,0,-.016);
+  deck(body,2.44,2.24,.146,.11,.031,bumper,1.003);
+  deck(body,2.48,2.29,.135,.086,.027,seal,1.098);
+  deck(body,2.16,1.99,.13,.051,.016,rail,1.135);
+  deck(body,1.98,1.83,.13,.05,.02,bumper,1.162);
+  deck(body,1.8,1.59,.14,.019,.005,emitter,1.209);
   const spill=new THREE.PointLight(0x6ad2f3,0,4.7,2);
-  spill.position.y=1.18;
+  spill.position.y=1.29;
   body.add(spill);
 
   // Front panels leave most of the powder-coated wall visible.
-  plate(body,.91,.56,.11,.041,.018,dark,-.607,.47,1.17);
-  plate(body,.92,.56,.11,.043,.018,dark,.598,.47,1.17);
-  const lockX=-.087;
-  plate(body,.322,.665,.072,.054,.021,latchBlue,lockX,.553,1.19);
-  plate(body,.206,.478,.045,.02,.008,bumper,lockX,.544,1.242);
+  plate(body,.79,.799,.12,.042,.022,dark,-.687,.545,1.199);
+  plate(body,.738,.799,.115,.042,.021,dark,.734,.545,1.199);
+  const lockX=.086;
+  plate(body,.575,.968,.109,.05,.023,bumper,lockX,.567,1.195);
+  plate(body,.469,.934,.101,.066,.029,latchBlue,lockX,.585,1.225);
+  plate(body,.289,.478,.057,.019,.008,bumper,lockX,.651,1.292);
   for (let i=0;i<3;i++) {
-    plate(body,.119,.022,.01,.01,.004,glow,lockX,.383+.072*i,1.261);
+    plate(body,.179,.038,.015,.013,.005,glow,lockX,.505+.089*i,1.310);
   }
+  plate(body,.258,.097,.03,.017,.007,latchBlue,lockX,.31,1.31);
   const bolt=new THREE.Group();
   body.add(bolt);
-  bolt.position.set(lockX,.717,1.244);
-  plate(bolt,.181,.22,.043,.047,.013,rail,0,.031,0);
-  plate(bolt,.267,.098,.033,.052,.016,amber,0,0,.038);
+  bolt.position.set(lockX,.883,1.3);
+  plate(bolt,.25,.22,.043,.041,.014,rail,0,.021,0);
+  plate(bolt,.337,.112,.031,.062,.025,amber,0,0,.035);
 
   for (const sign of [-1,1]) {
     const side=new THREE.Group();
     side.rotation.y=sign*Math.PI/2;
     body.add(side);
     // Two recessed carry handles and the low diagonal reinforcement keep the case distinct.
-    plate(side,.59,.274,.066,.029,.012,bumper,0,.603,1.264);
+    plate(side,.59,.274,.066,.029,.012,bumper,0,.722,1.303);
     for (const x of [-.22,.22]) {
-      plate(side,.104,.18,.024,.044,.014,rail,x,.603,1.283);
+      plate(side,.104,.18,.024,.044,.014,rail,x,.722,1.324);
     }
-    plate(side,.43,.07,.021,.047,.015,brightRail,0,.557,1.315);
+    plate(side,.43,.07,.021,.047,.015,brightRail,0,.676,1.359);
     if (sign===1) {
       beveled(side,[[-.82,-.074],[-.71,-.102],[.77,-.102],[.85,-.016],[.75,.058],[-.71,.058]],
-        .029,.011,ash,0,.258,1.26);
+        .027,.011,ash,0,.267,1.303);
     }
   }
   for (const x of [-.96,.97]) {
-    plate(body,.12,.14,.026,.031,.011,rail,x,.181,1.18);
+    plate(body,.12,.14,.026,.031,.011,rail,x,.181,1.222);
   }
 
   if (typeof document!=='undefined') {
@@ -134,38 +180,48 @@ export function createCrate(THREE) {
     body.userData.stencil=new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.81,depthWrite:false});
   }
 
-  const lids=[-1,1].map(sign=>{
-    const hinge=new THREE.Group();
-    hinge.position.set(sign*1.17,1.016,0);
-    body.add(hinge);
-    const width=sign===1 ? 1.18 : 1.26;
-    const center=-sign*(sign===1 ? .508 : .563);
-    deck(hinge,width,2.262,.125,.11,.036,ash,.012,center);
-    deck(hinge,width,2.235,.133,.698,.106,ivory,.062,center,0,.141);
-    if (sign===1) {
-      // The brace is cropped to this half and follows the slab on release.
-      const brace=beveled(hinge,[[-.22,-.79],[-.12,-.79],[.30,.72],[.23,.79],[.15,.72],[-.24,-.71]],
-        .025,.007,ash,center,.759);
-      brace.rotation.x=-Math.PI/2;
-      if (body.userData.stencil) {
-        const decal=new THREE.Mesh(new THREE.PlaneGeometry(.31,.116),body.userData.stencil);
-        decal.rotation.x=-Math.PI/2;
-        decal.position.set(center-.168,.763,.503);
-        hinge.add(decal);
-      }
-    }
-    const latch=new THREE.Group();
-    hinge.add(latch);
-    latch.position.set(center,.219,1.09);
-    plate(latch,.102,.164,.024,.022,.007,brightRail,0,0,0);
-    const struts=[-.65,.65].map(z=>({
-      from:new THREE.Vector3(sign*.91,.963,z),
-      socket:new THREE.Vector3(-sign*.32,.029,z),
-      housing:adjuster(body,.055,1,bumper,0,0,0),
-      piston:adjuster(body,.025,1,brightRail,0,0,0)
-    }));
-    return {hinge,sign,struts};
-  });
+  const cap=new THREE.Group();
+  cap.position.set(0,1.159,-1.153);
+  body.add(cap);
+  const capZ=1.153;
+  const insetX=-.22;
+  const insetZ=-.205;
+  const capHeight=.71;
+  const cutout=octagon(.43,insetX,-insetZ);
+  deck(cap,2.49,2.306,.16,.09,.028,ash,.013,0,capZ);
+  deck(cap,2.50,2.30,.145,capHeight,.093,ivory,.035,0,capZ,.046,cutout);
+  const inset=new THREE.Group();
+  inset.position.set(insetX,0,capZ+insetZ*.954);
+  cap.add(inset);
+  function insetPlate(radius,y,height,finish) {
+    const piece=beveled(inset,octagon(radius,0,0),height,.009,finish,0,y,0);
+    piece.rotation.x=-Math.PI/2;
+  }
+  insetPlate(.436,.684,.043,rail);
+  insetPlate(.351,.722,.047,charcoalForInset());
+  insetPlate(.249,.760,.026,ash);
+  function charcoalForInset() {
+    return material(0x394349,.54,.38);
+  }
+  for (const [x,z] of [[-.277,.205],[.264,-.172],[.215,.264]]) {
+    deck(inset,.09,.075,.025,.02,.006,seal,.758,x,z);
+  }
+  const brace=beveled(cap,[[-.398,-.053],[-.303,-.087],[.398,-.087],[.426,.009],[.364,.069],[-.378,.069]],
+    .026,.008,ash,.741,.741,.847);
+  brace.rotation.set(-Math.PI/2,0,-.96);
+  const frontTab=plate(cap,.24,.084,.033,.019,.007,ash,-.65,.258,2.354);
+  frontTab.rotation.z=-.16;
+  if (body.userData.stencil) {
+    const decal=new THREE.Mesh(new THREE.PlaneGeometry(.35,.131),body.userData.stencil);
+    decal.position.set(.843,.286,2.385);
+    cap.add(decal);
+  }
+  const struts=[-.94,.94].map(x=>({
+    from:new THREE.Vector3(x,1.135,-.82),
+    socket:new THREE.Vector3(x,.049,.89),
+    housing:adjuster(body,.059,1,bumper,0,0,0),
+    piston:adjuster(body,.029,1,brightRail,0,0,0)
+  }));
   const up=new THREE.Vector3(0,1,0);
   const endpoint=new THREE.Vector3();
   const direction=new THREE.Vector3();
@@ -181,30 +237,28 @@ export function createCrate(THREE) {
     body.rotation.z=shake*.031;
     body.rotation.x=-shake*.021;
     body.position.y=Math.abs(shake)*.023+ringdown*.13;
-    bolt.position.y=.717-unlock*.136;
-    bolt.position.z=1.244+Math.sin(Math.PI*unlock)*.034;
+    bolt.position.y=.883-unlock*.126;
+    bolt.position.z=1.3+Math.sin(Math.PI*unlock)*.034;
     bolt.rotation.x=unlock*.32;
 
-    for (const {hinge,sign,struts} of lids) {
-      const lag=sign>0 ? .032 : 0;
-      const lift=smooth(t,.43+lag,.62+lag);
-      const swing=smooth(t,.58+lag,.85+lag);
-      const overshoot=Math.sin(Math.PI*smooth(t,.77+lag,.99))*.102;
-      hinge.rotation.z=-sign*(lift*.085+swing*1.255+overshoot);
-      hinge.position.x=sign*(1.17+lift*.057+swing*.15);
-      hinge.position.y=1.016+lift*.079+swing*.125;
-      hinge.updateMatrix();
-      for (const {from,socket,housing,piston} of struts) {
-        endpoint.copy(socket).applyMatrix4(hinge.matrix);
-        direction.subVectors(endpoint,from);
-        const length=direction.length();
-        piston.position.copy(from).lerp(endpoint,.5);
-        piston.quaternion.setFromUnitVectors(up,direction.normalize());
-        piston.scale.y=length;
-        housing.position.copy(from).lerp(endpoint,.25);
-        housing.quaternion.copy(piston.quaternion);
-        housing.scale.y=length*.55;
-      }
+    const lift=smooth(t,.42,.615);
+    const swing=smooth(t,.59,.85);
+    const over=Math.sin(Math.PI*smooth(t,.77,.99))*.10;
+    cap.rotation.x=-(lift*.065+swing*1.24+over);
+    cap.position.z=-1.153-swing*.092;
+    cap.position.y=1.159+lift*.071;
+    inset.position.y=lift*.055;
+    cap.updateMatrix();
+    for (const {from,socket,housing,piston} of struts) {
+      endpoint.copy(socket).applyMatrix4(cap.matrix);
+      direction.subVectors(endpoint,from);
+      const length=direction.length();
+      piston.position.copy(from).lerp(endpoint,.5);
+      piston.quaternion.setFromUnitVectors(up,direction.normalize());
+      piston.scale.y=length;
+      housing.position.copy(from).lerp(endpoint,.25);
+      housing.quaternion.copy(piston.quaternion);
+      housing.scale.y=length*.55;
     }
     const color=legendary ? 0xffb348 : 0x66ccf4;
     const pulse=.95+.05*Math.sin(seconds*4);

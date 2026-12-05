@@ -14,21 +14,27 @@
 .vault {
   position:relative; isolation:isolate; overflow:hidden; min-height:17.25rem;
   border:1px solid #526279; border-radius:.45rem;
-  background:radial-gradient(ellipse at 50% 50%,#6b84a2,#3d526e 49%,#202e48 89%);
+  background:radial-gradient(ellipse at 50% 68%,#8194b8 0%,#4a587b 36%,#2d3858 67%,#1e2a41 97%);
 }
 .vault [hidden] { display:none !important; }
 #loot-canvas,.stage-floor,.stage-aperture,.launch-light { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 #loot-canvas { z-index:1; }
 .stage-floor {
   inset:46% 0 0; width:100%; height:auto;
-  background:radial-gradient(ellipse at 50% 62%,#8da7bd93,#51678380 47%,#22304b66 86%),
-    linear-gradient(0deg,#212e45,#bacadd21 72%,transparent);
+  background:radial-gradient(ellipse at 50% 59%,#bdceee9c,#717fa37a 36%,#29375566 77%),
+    linear-gradient(0deg,#303e60,#cebfe721 68%,transparent);
   mask-image:linear-gradient(transparent,#000 52%);
 }
 .stage-aperture {
   inset:0;
-  background:radial-gradient(ellipse at 50% -22%,#cadaed65,transparent 53%);
+  background:radial-gradient(ellipse at 49% 53%,#bfd7ff6b,transparent 42%);
 }
+.stage-aperture::after {
+  content:""; position:absolute; inset:6% 33% 18%; opacity:0;
+  background:linear-gradient(90deg,transparent 28%,#bed3fb8c 29%,transparent 29.7% 42%,#c9ddff6b 42.8%,transparent 43.1% 55%,#c9ddff9e 55.8%,transparent 56.3% 70%,#afc9ff62 70.7%,transparent 71.4%);
+  mask-image:radial-gradient(ellipse at 50% 65%,#000,transparent 67%);
+}
+[data-state="ready"] .stage-aperture::after,[data-state="opening"] .stage-aperture::after { opacity:1; }
 .launch-light { opacity:0; z-index:2; background:radial-gradient(ellipse at 50% 43%,#d1f1ffc4,#73ccfe47 14%,transparent 45%); }
 [data-state="opening"] .launch-light { animation: discharge 2.85s linear both; }
 [data-gold="true"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#ffe8bcc9,#ffbc554d 16%,transparent 50%); }
@@ -59,6 +65,7 @@
   padding:0 .25rem .4rem; overflow-wrap:anywhere; transition:background .18s ease;
 }
 .drop[data-rarity="rare"] { --rarity:#8bdbff; --rim:#388bc2; }
+.drop[data-rarity="epic"] { --rarity:#edabff; --rim:#9d59c4; }
 .drop[data-rarity="legendary"] { --rarity:#ffd476; --rim:#d38e37; }
 .drop:not([data-arrived]) { visibility:hidden; }
 .drop:hover { background:#b9d1ff0b; }
@@ -92,6 +99,7 @@
 .loot-feature h3 { font-size:clamp(1.5rem,4vw,3rem); margin:.35rem 0; }
 .loot-feature p { font-size:.88rem; color:#c1cedd; }
 #feature-type { font-size:.8rem; font-weight:700; color:#9bd5f7; }
+#feature-source { display:inline-block; margin-top:.5rem; color:#c6e7ff; font-size:.87rem; }
 #feature-art { width:100%; height:12rem; object-fit:contain; }
 #back-drops { position:relative; z-index:1; justify-self:start; align-self:end; }
 #back-drops,.turntable button {
@@ -103,6 +111,7 @@
   min-height:23rem; border-color:#a27a48;
   background:radial-gradient(ellipse at 67% 46%,#81603e,#322a2b 61%,#181d29);
 }
+[data-state="legendary"] .stage-aperture { opacity:0; }
 [data-state="legendary"]::before {
   content:""; position:absolute; inset:0; pointer-events:none;
   background:conic-gradient(from 306deg at 67% 84%,transparent 0deg,#ffbc4660 15deg,transparent 19deg,#ffdc9140 41deg,transparent 45deg,#ffcc544d 64deg,transparent 78deg);
