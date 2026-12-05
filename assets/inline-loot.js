@@ -30,7 +30,7 @@ const drops = byId("drops");
 const openBox = byId("open-box");
 const feature = byId("loot-feature");
 const controls = byId("legendary-controls");
-const reset = byId("reset-loot");
+const nextBox = byId("next-loot");
 const sound = byId("loot-audio");
 const guide = byId("loot-guide");
 const announcement = byId("announcement");
@@ -84,7 +84,7 @@ new ResizeObserver(() => {
 reduced.addEventListener("change",requestFrame);
 sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=6").then(({createScene}) => {
+import("./loot-scene.js?v=7").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -176,9 +176,11 @@ function measureLandings() {
   });
 }
 
-openBox.addEventListener("click",() => {
-  if (state !== "ready") return;
+function startOpening() {
+  if (state === "opening") return;
   boxNumber++;
+  feature.hidden = true;
+  nextBox.disabled = true;
   items = drawBox();
   const gotBeachhardt = items.includes(legendary);
   const gotGold = items.some(item => item.rarity === "legendary");
@@ -203,30 +205,27 @@ openBox.addEventListener("click",() => {
 
   setTimeout(() => {
     buttons.forEach(button => { button.inert = false; });
-    reset.hidden = false;
+    nextBox.hidden = false;
+    nextBox.disabled = gotBeachhardt;
     guide.textContent = "Select a reward to inspect it";
     announcement.textContent = items.map(item => rarityLabel[item.rarity] + " " + item.name).join(", ");
     setState("drops");
-    if (document.activeElement === document.body || document.activeElement === openBox) buttons[0].focus({preventScroll:true});
+    if (!gotBeachhardt && [document.body,openBox,nextBox].includes(document.activeElement)) {
+      nextBox.focus({preventScroll:true});
+    }
     if (gotBeachhardt) {
       const currentBox = boxNumber;
       setTimeout(() => {
-        if (boxNumber === currentBox && state === "drops") showFeature(legendary,buttons[3]);
+        if (boxNumber !== currentBox) return;
+        if (state === "drops") showFeature(legendary,buttons[3]);
+        nextBox.disabled = false;
       },instant ? 0 : 920);
     }
   },instant ? 0 : revealComplete*1000);
-});
+}
 
-reset.addEventListener("click",() => {
-  boxNumber++;
-  feature.hidden = true;
-  drops.hidden = true;
-  reset.hidden = true;
-  vault.dataset.gold = "false";
-  guide.textContent = "Select the crate to open it";
-  setState("ready");
-  openBox.focus({preventScroll:true});
-});
+openBox.addEventListener("click",startOpening);
+nextBox.addEventListener("click",startOpening);
 
 controls.addEventListener("pointerdown",event => {
   if (event.target.closest("button") || event.button > 0) return;

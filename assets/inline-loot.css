@@ -24,6 +24,7 @@
   background:radial-gradient(ellipse at 50% 59%,#bdceee9c,#717fa37a 36%,#29375566 77%),
     linear-gradient(0deg,#303e60,#cebfe721 68%,transparent);
   mask-image:linear-gradient(transparent,#000 52%);
+  transform:translateY(calc(var(--loot-camera-lift,0)*110%));
 }
 .stage-aperture {
   inset:0;
@@ -135,7 +136,9 @@
 .loot-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:.3rem .85rem; }
 .loot-actions label { cursor:pointer; display:inline-flex; align-items:center; gap:.25rem; }
 .loot-actions input { accent-color:#87bded; margin:0; }
-#reset-loot { flex:none; border:0; background:none; padding:0 .2rem .25rem; text-decoration:underline; text-underline-offset:.2em; }
+#next-loot { flex:none; border:1px solid #ffc475; border-radius:.25rem; background:#ffbe69; color:#172335; padding:.45rem .88rem; font-weight:800; min-height:42px; }
+#next-loot:enabled:hover { background:#ffcf88; }
+#next-loot:disabled { opacity:.58; cursor:default; }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media(max-width:40rem) {
   .hero .wrap { display:block; padding-block:.8rem; }

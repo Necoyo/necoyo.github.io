@@ -136,6 +136,7 @@ export function createScene(canvas, vault) {
   const worldUp = new THREE.Vector3(0,1,0);
   const previous = new THREE.Vector3();
   const direction = new THREE.Vector3();
+  let floorLift = -1;
 
   let ratio = 1;
   function resize() {
@@ -154,6 +155,11 @@ export function createScene(canvas, vault) {
     const rise = ease(clamp((openingAge-releaseAt+.34)/.49,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
     const recoilAge = openingAge-releaseAt;
     const recoil = recoilAge >= 0 && recoilAge < .35 ? Math.sin(recoilAge*31)*Math.exp(-recoilAge*13) : 0;
+    const lift = ease(clamp((recoilAge+.13)/.72,0,1)) * (1-ease(clamp((recoilAge-.92)/1.20,0,1)));
+    if (lift !== floorLift) {
+      vault.style.setProperty("--loot-camera-lift",lift);
+      floorLift = lift;
+    }
     const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? 1.26 : 1.22)+.1*recoil;
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
@@ -161,7 +167,7 @@ export function createScene(canvas, vault) {
     camera.bottom = -camera.top;
     camera.near = .1;
     camera.far = 35;
-    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.27+.62*rise;
+    const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.27+.62*rise+3.45*lift;
     mark.set(-.065*recoil,aimY+.15*recoil,0);
     const forward = legendary ? skinView : crateView;
     side.crossVectors(worldUp,forward).normalize();
@@ -174,14 +180,15 @@ export function createScene(canvas, vault) {
 
   function flightPosition(vector,progress,destination,index) {
     const fan = index-1.5;
-    const spread = ease(clamp((progress-.17)/.83,0,1));
-    const apex = 2.62 + .06*index;
-    const upstroke = progress < .26
-      ? .24 + (apex-.24)*(1-Math.pow(1-progress/.26,2.65))
-      : apex*(1-Math.pow((progress-.26)/.74,1.85));
+    const spread = ease(clamp((progress-.26)/.74,0,1));
+    const apex = 4.65+.14*index;
+    const descent = clamp((progress-.37)/.63,0,1);
+    const upstroke = progress < .37
+      ? apex * Math.sin(progress/.37*Math.PI/2)
+      : apex * (1-Math.pow(descent,1.57));
     vector.copy(side).multiplyScalar(fan*.10*(1-spread) + destination.x * camera.right * 2 * spread);
-    vector.addScaledVector(up,destination.y * camera.top * 2 * spread + upstroke);
-    vector.y += mark.y;
+    vector.addScaledVector(up,destination.y * camera.top * 2 * spread);
+    vector.y += THREE.MathUtils.lerp(1.87,mark.y,descent) + upstroke;
   }
 
   function render({state,elapsed,time,turn,legendary,tiers,motion,landingPoints}) {
