@@ -1,9 +1,10 @@
-import { landAt, revealComplete } from "./loot-motion.js?v=8";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=8";
+import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=11";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=11";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
 const rarityLabel = {common:"Common",rare:"Rare",epic:"Epic",legendary:"Legendary"};
+const beachhardtOdds = "2% drop chance";
 
 function randomBelow(limit) {
   const capacity = 0x100000000;
@@ -15,11 +16,12 @@ function randomBelow(limit) {
 
 export function drawBox(roll = randomBelow) {
   const legendaryTicket = roll(10000);
+  if (legendaryTicket < 200) return [legendary];
   const hasEpic = roll(10000) < 2193;
   const common = rewardPools.common.slice();
   const takeCommon = () => common.splice(roll(common.length),1)[0];
   const pick = tier => rewardPools[tier][roll(rewardPools[tier].length)];
-  const last = legendaryTicket === 0 ? legendary : pick(legendaryTicket < 510 ? "legendary" : "rare");
+  const last = pick(legendaryTicket < 709 ? "legendary" : "rare");
   return [takeCommon(),takeCommon(),hasEpic ? pick("epic") : takeCommon(),last];
 }
 
@@ -30,11 +32,14 @@ const drops = byId("drops");
 const openBox = byId("open-box");
 const feature = byId("loot-feature");
 const controls = byId("legendary-controls");
+const backDrops = byId("back-drops");
+const featureName = byId("feature-name");
 const nextBox = byId("next-loot");
 const sound = byId("loot-audio");
 const guide = byId("loot-guide");
 const announcement = byId("announcement");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+vault.style.setProperty("--loot-release",`${releaseAt}s`);
 
 let scene;
 let items = [];
@@ -84,7 +89,7 @@ new ResizeObserver(() => {
 reduced.addEventListener("change",requestFrame);
 sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=9").then(({createScene}) => {
+import("./loot-scene.js?v=11").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -126,9 +131,9 @@ function showFeature(item,button) {
   const gold = item === legendary;
   activeDrop = button;
   byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
-  byId("feature-name").textContent = item.name;
+  featureName.textContent = item.name;
   const help = byId("feature-help");
-  help.textContent = gold ? "1 in 10,000 · Drag or use the arrows to rotate" : item.hero;
+  help.textContent = gold ? `${beachhardtOdds} · Drag or use the arrows to rotate` : item.hero;
   const source = byId("feature-source");
   source.hidden = !item.url;
   if (item.url) source.href = item.url;
@@ -140,29 +145,30 @@ function showFeature(item,button) {
     turn = targetTurn = -.14;
     const modelIsReady = scene?.hasKnight();
     controls.hidden = !modelIsReady;
-    if (!scene) help.textContent = "1 in 10,000 · 3D preview unavailable on this device";
+    if (!scene) help.textContent = `${beachhardtOdds} · 3D preview unavailable on this device`;
     else {
-      if (!modelIsReady) help.textContent = "1 in 10,000 · Loading 3D model…";
+      if (!modelIsReady) help.textContent = `${beachhardtOdds} · Loading 3D model…`;
       legendaryModelReady ||= scene.prepareKnight().catch(() => false);
       legendaryModelReady.then(result => {
         if (state !== "legendary" || boxNumber !== openedBox) return;
         if (result === false) {
-          help.textContent = "1 in 10,000 · 3D preview unavailable";
+          help.textContent = `${beachhardtOdds} · 3D preview unavailable`;
           return;
         }
         controls.hidden = false;
-        help.textContent = "1 in 10,000 · Drag or use the arrows to rotate";
+        help.textContent = `${beachhardtOdds} · Drag or use the arrows to rotate`;
         if (!modelIsReady) setState("legendary");
       });
     }
   } else controls.hidden = true;
   drops.hidden = true;
   feature.hidden = false;
+  backDrops.hidden = gold;
   setState(gold ? "legendary" : "inspect");
-  byId("back-drops").focus({preventScroll:true});
+  (gold ? featureName : backDrops).focus({preventScroll:true});
 }
 
-byId("back-drops").addEventListener("click",() => {
+backDrops.addEventListener("click",() => {
   feature.hidden = true;
   drops.hidden = false;
   setState("drops");
@@ -190,6 +196,7 @@ function startOpening() {
   const gotBeachhardt = items.includes(legendary);
   const gotGold = items.some(item => item.rarity === "legendary");
   vault.dataset.gold = String(gotGold);
+  vault.dataset.solo = String(gotBeachhardt);
   const buttons = items.map(buildDrop);
   drops.replaceChildren(...buttons);
   drops.hidden = false;
@@ -200,7 +207,7 @@ function startOpening() {
   measureLandings();
   const instant = reduced.matches;
   if (sound.checked) {
-    try { playLootAudio(gotGold,instant); } catch { /* Opening stays usable without audio. */ }
+    try { playLootAudio(items.map(item => item.rarity),instant); } catch { /* Opening stays usable without audio. */ }
   }
   buttons.forEach((button,index) => {
     const arrive = () => { button.dataset.arrived = "true"; };
@@ -222,11 +229,11 @@ function startOpening() {
       const currentBox = boxNumber;
       setTimeout(() => {
         if (boxNumber !== currentBox) return;
-        if (state === "drops") showFeature(legendary,buttons[3]);
+        if (state === "drops") showFeature(legendary,buttons[0]);
         nextBox.disabled = false;
-      },instant ? 0 : 920);
+      },instant ? 0 : 230);
     }
-  },instant ? 0 : revealComplete*1000);
+  },instant ? 0 : revealComplete(items.length)*1000);
 }
 
 openBox.addEventListener("click",startOpening);

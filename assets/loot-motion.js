@@ -1,4 +1,4 @@
-export const releaseAt = 1.94;
-export const launchAt = index => releaseAt + .022 + .036 * index;
-export const landAt = index => 3.67 + .17 * index;
-export const revealComplete = landAt(3) + .22;
+export const releaseAt = .68;
+export const launchAt = index => releaseAt + .018 + .032 * index;
+export const landAt = index => releaseAt + .76 + .085 * index;
+export const revealComplete = count => landAt(count - 1) + .16;

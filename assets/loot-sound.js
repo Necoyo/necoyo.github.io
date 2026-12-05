@@ -1,14 +1,17 @@
-import { landAt, releaseAt } from "./loot-motion.js?v=8";
+import { landAt, releaseAt } from "./loot-motion.js?v=11";
+
+const landingPitch = {common:294,rare:392,epic:494,legendary:659};
 
 let audio;
 let output;
 let noiseBuffer;
+let currentMix;
 
 export function setLootAudio(enabled) {
   if (output) output.gain.setTargetAtTime(enabled ? .16 : 0,audio.currentTime,.025);
 }
 
-export function playLootAudio(gold,instant) {
+export function playLootAudio(tiers,instant) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   if (!AudioContext) return;
   if (!audio) {
@@ -21,7 +24,13 @@ export function playLootAudio(gold,instant) {
   }
   setLootAudio(true);
   audio.resume().catch(()=>{});
-  const start = audio.currentTime+.03;
+  const now = audio.currentTime;
+  currentMix?.gain.setTargetAtTime(0,now,.018);
+  const mix = audio.createGain();
+  mix.connect(output);
+  currentMix = mix;
+  const start = now+.018;
+  const solo = tiers.length === 1;
 
   function tone(at,duration,low,high,volume,type = "sine") {
     const oscillator = audio.createOscillator();
@@ -32,38 +41,57 @@ export function playLootAudio(gold,instant) {
     envelope.gain.setValueAtTime(.001,at);
     envelope.gain.exponentialRampToValueAtTime(volume,at+Math.min(.045,duration*.18));
     envelope.gain.exponentialRampToValueAtTime(.001,at+duration);
-    oscillator.connect(envelope).connect(output);
+    oscillator.connect(envelope).connect(mix);
     oscillator.start(at);
     oscillator.stop(at+duration);
   }
 
-  function hit(at,duration,frequency,volume) {
+  function hit(at,duration,frequency,volume,endFrequency = frequency,resonance = .8) {
     const buffer = audio.createBufferSource();
     buffer.buffer = noiseBuffer;
     const filter = audio.createBiquadFilter();
     filter.type = "bandpass";
-    filter.frequency.value = frequency;
-    filter.Q.value = .8;
+    filter.frequency.setValueAtTime(frequency,at);
+    filter.frequency.exponentialRampToValueAtTime(endFrequency,at+duration);
+    filter.Q.value = resonance;
     const envelope = audio.createGain();
     envelope.gain.setValueAtTime(volume,at);
     envelope.gain.exponentialRampToValueAtTime(.001,at+duration);
-    buffer.connect(filter).connect(envelope).connect(output);
+    buffer.connect(filter).connect(envelope).connect(mix);
     buffer.start(at);
     buffer.stop(at+duration);
   }
 
   if (!instant) {
-    for (const offset of [.41,.84,1.10]) hit(start+offset,.12,offset<.5 ? 420 : 1240,.33);
-    tone(start+.81,1.14,108,335,.12,"triangle");
-    hit(start+releaseAt,.096,2400,.46);
-    hit(start+releaseAt,.48,460,.58);
-    tone(start+releaseAt,.29,112,43,.40);
-    tone(start+releaseAt+.05,.29,205,490,.075,"triangle");
+    for (const offset of [.09,.26,.44,.55]) {
+      hit(start+offset,.07,1100,.29,520,2.4);
+      tone(start+offset,.057,142,76,.14,"triangle");
+    }
+    hit(start+.24,releaseAt-.24,320,.24,3100,1.4);
+    tone(start+.28,releaseAt-.28,88,247,.115,"triangle");
+    hit(start+releaseAt,.09,3240,.57,1150,1.2);
+    hit(start+releaseAt,.36,640,.68,126);
+    tone(start+releaseAt,.26,123,40,.55);
+    hit(start+releaseAt+.055,.30,840,.30,2850,1.8);
   }
-  for (let index=0; index<4; index++) {
-    const at = start+(instant ? .06+.065*index : landAt(index));
-    if (!instant) hit(at,.18,310+100*index,.33);
-    const pitch = [262,330,392,gold ? 740 : 523][index];
-    tone(at+.023,gold && index===3 ? .75 : .30,pitch,pitch*.995,.17,"triangle");
-  }
+  tiers.forEach((tier,index) => {
+    const at = start+(instant ? .025+.04*index : landAt(index));
+    if (!instant) hit(at,.095,680+100*index,.34,220,1.3);
+    const pitch = landingPitch[tier] * (1+.025*index);
+    tone(at+.018,solo ? .72 : .17,pitch,pitch*.99,.17,"triangle");
+    if (solo) {
+      tone(at+.1,.86,pitch*1.25,pitch*1.251,.11,"triangle");
+      tone(at+.235,.94,pitch*1.5,pitch*1.501,.085,"triangle");
+    }
+  });
+  const end = start+(instant ? .025+.04*(tiers.length-1) : landAt(tiers.length-1))+(solo ? 1.24 : .22);
+  const cleanup = audio.createConstantSource();
+  cleanup.offset.value = 0;
+  cleanup.connect(mix);
+  cleanup.onended = () => {
+    mix.disconnect();
+    if (currentMix === mix) currentMix = undefined;
+  };
+  cleanup.start(start);
+  cleanup.stop(end);
 }
