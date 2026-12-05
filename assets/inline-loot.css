@@ -30,12 +30,6 @@
   inset:0;
   background:radial-gradient(ellipse at 49% 53%,#bfd7ff6b,transparent 42%);
 }
-.stage-aperture::after {
-  content:""; position:absolute; inset:6% 33% 18%; opacity:0;
-  background:linear-gradient(90deg,transparent 28%,#bed3fb8c 29%,transparent 29.7% 42%,#c9ddff6b 42.8%,transparent 43.1% 55%,#c9ddff9e 55.8%,transparent 56.3% 70%,#afc9ff62 70.7%,transparent 71.4%);
-  mask-image:radial-gradient(ellipse at 50% 65%,#000,transparent 67%);
-}
-[data-state="ready"] .stage-aperture::after,[data-state="opening"] .stage-aperture::after { opacity:1; }
 .launch-light { opacity:0; z-index:2; background:radial-gradient(ellipse at 50% 43%,#e8f7ffe6,#8fddff6e 14%,transparent 44%); }
 [data-state="opening"] .launch-light { animation:discharge .4s linear calc(var(--loot-release) - .08s) both; }
 [data-gold="true"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#fff5d2e6,#ffc76b6e 16%,transparent 48%); }
