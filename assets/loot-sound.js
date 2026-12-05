@@ -1,4 +1,4 @@
-import { landAt, releaseAt } from "./loot-motion.js";
+import { landAt, releaseAt } from "./loot-motion.js?v=6";
 
 let audio;
 let output;
@@ -55,8 +55,10 @@ export function playLootAudio(gold,instant) {
   if (!instant) {
     for (const offset of [.41,.84,1.10]) hit(start+offset,.12,offset<.5 ? 420 : 1240,.33);
     tone(start+.81,1.14,108,335,.12,"triangle");
-    hit(start+releaseAt,.45,780,.52);
-    tone(start+releaseAt,.22,148,63,.36);
+    hit(start+releaseAt,.096,2400,.46);
+    hit(start+releaseAt,.48,460,.58);
+    tone(start+releaseAt,.29,112,43,.40);
+    tone(start+releaseAt+.05,.29,205,490,.075,"triangle");
   }
   for (let index=0; index<4; index++) {
     const at = start+(instant ? .06+.065*index : landAt(index));

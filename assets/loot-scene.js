@@ -1,6 +1,7 @@
 import * as THREE from "./loot/three.module.min.js";
 import { createCrate } from "./loot-crate.js?v=4";
-import { crateOpenBy, releaseAt, launchAt, landAt } from "./loot-motion.js";
+import { releaseAt, launchAt, landAt } from "./loot-motion.js?v=6";
+import { createEruption } from "./loot-eruption.js";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
 const clamp = THREE.MathUtils.clamp;
@@ -78,31 +79,8 @@ export function createScene(canvas, vault) {
   pulse.position.y = .025;
   scene.add(pulse);
 
-  const plumeMap = document.createElement("canvas");
-  plumeMap.width = 64;
-  plumeMap.height = 192;
-  const plumePaint = plumeMap.getContext("2d");
-  const cross = plumePaint.createLinearGradient(0,0,64,0);
-  cross.addColorStop(0,"#ffffff00");
-  cross.addColorStop(.38,"#ffffff20");
-  cross.addColorStop(.5,"#ffffffd9");
-  cross.addColorStop(.62,"#ffffff20");
-  cross.addColorStop(1,"#ffffff00");
-  plumePaint.fillStyle = cross;
-  plumePaint.fillRect(0,0,64,192);
-  plumePaint.globalCompositeOperation = "destination-in";
-  const taper = plumePaint.createLinearGradient(0,0,0,192);
-  taper.addColorStop(0,"#ffffff00");
-  taper.addColorStop(.76,"#ffffffa8");
-  taper.addColorStop(.93,"#ffffffff");
-  taper.addColorStop(1,"#ffffff00");
-  plumePaint.fillStyle = taper;
-  plumePaint.fillRect(0,0,64,192);
-  const plume = new THREE.Sprite(new THREE.SpriteMaterial({
-    map:new THREE.CanvasTexture(plumeMap),transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending
-  }));
-  plume.center.set(.5,.04);
-  scene.add(plume);
+  const eruption = createEruption(THREE);
+  scene.add(eruption.root);
 
   const discGeometry = new THREE.CylinderGeometry(.257,.285,.087,32);
   const coreGeometry = new THREE.CylinderGeometry(.21,.21,.012,32);
@@ -173,8 +151,10 @@ export function createScene(canvas, vault) {
   function moveCamera(legendary,openingAge) {
     const narrow = ratio < 1.33;
     const pushIn = openingAge < 0 ? 0 : .18 * ease(clamp(openingAge/1.82,0,1)) * (1-ease(clamp((openingAge-1.94)/.74,0,1)));
-    const rise = ease(clamp((openingAge-releaseAt+.34)/.59,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
-    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? 1.26 : 1.22);
+    const rise = ease(clamp((openingAge-releaseAt+.34)/.49,0,1)) * (1-ease(clamp((openingAge-3.00)/.82,0,1)));
+    const recoilAge = openingAge-releaseAt;
+    const recoil = recoilAge >= 0 && recoilAge < .35 ? Math.sin(recoilAge*31)*Math.exp(-recoilAge*13) : 0;
+    const size = legendary ? (narrow ? 6.65 : 4.85) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? 1.26 : 1.22)+.1*recoil;
     camera.left = -size * ratio / 2;
     camera.right = -camera.left;
     camera.top = size / 2;
@@ -182,7 +162,7 @@ export function createScene(canvas, vault) {
     camera.near = .1;
     camera.far = 35;
     const aimY = legendary ? (narrow ? 2.45 : 1.88) : 1.27+.62*rise;
-    mark.set(0,aimY,0);
+    mark.set(-.065*recoil,aimY+.15*recoil,0);
     const forward = legendary ? skinView : crateView;
     side.crossVectors(worldUp,forward).normalize();
     up.crossVectors(forward,side).normalize();
@@ -194,11 +174,12 @@ export function createScene(canvas, vault) {
 
   function flightPosition(vector,progress,destination,index) {
     const fan = index-1.5;
-    const spread = ease(clamp((progress-.32)/.68,0,1));
-    const upstroke = progress < .36
-      ? .63 + 1.58 * (1-Math.pow(1-progress/.36,2.3))
-      : 2.21 * (1-Math.pow((progress-.36)/.64,1.72));
-    vector.copy(side).multiplyScalar(fan*.065*(1-spread) + destination.x * camera.right * 2 * spread);
+    const spread = ease(clamp((progress-.17)/.83,0,1));
+    const apex = 2.62 + .06*index;
+    const upstroke = progress < .26
+      ? .24 + (apex-.24)*(1-Math.pow(1-progress/.26,2.65))
+      : apex*(1-Math.pow((progress-.26)/.74,1.85));
+    vector.copy(side).multiplyScalar(fan*.10*(1-spread) + destination.x * camera.right * 2 * spread);
     vector.addScaledVector(up,destination.y * camera.top * 2 * spread + upstroke);
     vector.y += mark.y;
   }
@@ -207,33 +188,29 @@ export function createScene(canvas, vault) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const playing = motion && state === "opening";
     const shift = moveCamera(showingSkin,playing ? elapsed : -1);
-    const progress = playing ? clamp(elapsed / crateOpenBy,0,1) : 0;
     const retreat = playing ? ease(clamp((elapsed-2.55)/.54,0,1)) : 0;
     const burstAge = elapsed - releaseAt;
+    const progress = !playing ? 0 : burstAge < 0
+      ? .565 * clamp(elapsed/releaseAt,0,1)
+      : .565 + .435 * (1-Math.pow(1-clamp(burstAge/.29,0,1),2.6));
     const goldenBurst = legendary && burstAge >= 0;
     crate.group.visible = state === "ready" || (playing && retreat < .995);
     shadow.visible = crate.group.visible;
     shadow.material.opacity = 1-retreat;
-    crate.group.position.y = -retreat*2.65;
+    const kick = playing && burstAge >= 0 && burstAge < .25 ? Math.sin(Math.PI*burstAge/.25)*.10 : 0;
+    crate.group.position.y = kick-retreat*2.65;
     if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
     const charge = playing ? ease(clamp((elapsed-.55)/1.4,0,1)) : 0;
-    const blast = playing && burstAge >= 0 ? Math.max(0,1-burstAge/.54) : 0;
+    const blast = playing && burstAge >= 0 ? Math.exp(-burstAge*6.4) : 0;
     glow.color.setHex(goldenBurst ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
-    glow.intensity = 30 * blast + 9 * charge * (1-retreat);
-    pulse.visible = playing && burstAge >= 0 && burstAge < .69;
+    glow.intensity = 83 * blast + 10 * charge * (1-retreat) * (1-blast);
+    pulse.visible = playing && burstAge >= 0 && burstAge < .53;
     if (pulse.visible) {
-      pulse.scale.setScalar(.8 + burstAge*6.9);
-      pulse.material.opacity = .85*(1-burstAge/.69);
+      pulse.scale.setScalar(.8+5.25*(1-Math.exp(-burstAge*8)));
+      pulse.material.opacity = Math.exp(-burstAge*7);
       pulse.material.color.copy(glow.color);
     }
-    plume.visible = playing && burstAge > -.12 && burstAge < .74;
-    if (plume.visible) {
-      const rising = clamp((burstAge+.12)/.22,0,1);
-      plume.position.set(0,1.76,0);
-      plume.scale.set(.5 + .55*rising,1.0 + 1.49*rising,1);
-      plume.material.color.copy(glow.color);
-      plume.material.opacity = .94 * rising * (1-clamp(burstAge/.74,0,1));
-    }
+    eruption.render(playing ? burstAge : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
     for (const [i,{disc,material,trail}] of discs.entries()) {
       const progress = (elapsed-launchAt(i))/(landAt(i)-launchAt(i));
       const destination = landingPoints[i];
@@ -242,7 +219,7 @@ export function createScene(canvas, vault) {
       flightPosition(disc.position,progress,destination,i);
       flightPosition(previous,Math.max(0,progress-.015),destination,i);
       direction.subVectors(disc.position,previous);
-      const trailLength = clamp(direction.length()*24,.19,1.04);
+      const trailLength = clamp(direction.length()*33,.18,progress < .31 ? 1.58 : 1.08);
       if (direction.lengthSq() > .000001) {
         direction.normalize();
         trail.quaternion.setFromUnitVectors(worldUp,direction);
@@ -257,14 +234,14 @@ export function createScene(canvas, vault) {
     }
 
     const goldAge = state === "legendary" ? elapsed : -1;
-    sparks.visible = motion && ((playing && burstAge > 0 && burstAge < 1.12) || (showingSkin && goldAge < 2.2));
+    sparks.visible = motion && showingSkin && goldAge < 2.2;
     if (sparks.visible) {
-      const age = showingSkin ? goldAge / 2.2 : burstAge / 1.12;
-      sparkMaterial.color.setHex(legendary ? TIER_LIGHTS.legendary : 0xa8e9ff);
+      const age = goldAge / 2.2;
+      sparkMaterial.color.setHex(TIER_LIGHTS.legendary);
       sparkMaterial.opacity = 1-age;
       speeds.forEach(({angle,radius,height},i) => {
         particles[i*3] = side.x*shift + Math.cos(angle)*radius*age*1.7;
-        particles[i*3+1] = (showingSkin ? .15 : 1.65)+height*Math.sin(Math.PI*age*.73);
+        particles[i*3+1] = .15+height*Math.sin(Math.PI*age*.73);
         particles[i*3+2] = side.z*shift + Math.sin(angle)*radius*age*1.7;
       });
       sparkGeometry.attributes.position.needsUpdate = true;
