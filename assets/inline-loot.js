@@ -1,5 +1,5 @@
 import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=11";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=11";
+import { playLootAudio, prepareLootAudio, setLootAudio } from "./loot-sound.js?v=12";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -87,7 +87,11 @@ new ResizeObserver(() => {
   requestFrame();
 }).observe(vault);
 reduced.addEventListener("change",requestFrame);
-sound.addEventListener("change",() => setLootAudio(sound.checked));
+if (sound.checked) prepareLootAudio();
+sound.addEventListener("change",() => {
+  setLootAudio(sound.checked);
+  if (sound.checked) prepareLootAudio();
+});
 
 import("./loot-scene.js?v=11").then(({createScene}) => {
   scene = createScene(canvas,vault);
