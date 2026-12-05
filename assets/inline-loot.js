@@ -84,7 +84,7 @@ new ResizeObserver(() => {
 reduced.addEventListener("change",requestFrame);
 sound.addEventListener("change",() => setLootAudio(sound.checked));
 
-import("./loot-scene.js?v=8").then(({createScene}) => {
+import("./loot-scene.js?v=9").then(({createScene}) => {
   scene = createScene(canvas,vault);
   vault.dataset.render = "3d";
   requestFrame();
@@ -138,17 +138,21 @@ function showFeature(item,button) {
   const openedBox = boxNumber;
   if (gold) {
     turn = targetTurn = -.14;
-    controls.hidden = !scene;
+    const modelIsReady = scene?.hasKnight();
+    controls.hidden = !modelIsReady;
     if (!scene) help.textContent = "1 in 10,000 · 3D preview unavailable on this device";
     else {
+      if (!modelIsReady) help.textContent = "1 in 10,000 · Loading 3D model…";
       legendaryModelReady ||= scene.prepareKnight().catch(() => false);
       legendaryModelReady.then(result => {
         if (state !== "legendary" || boxNumber !== openedBox) return;
         if (result === false) {
-          controls.hidden = true;
           help.textContent = "1 in 10,000 · 3D preview unavailable";
+          return;
         }
-        requestFrame();
+        controls.hidden = false;
+        help.textContent = "1 in 10,000 · Drag or use the arrows to rotate";
+        if (!modelIsReady) setState("legendary");
       });
     }
   } else controls.hidden = true;

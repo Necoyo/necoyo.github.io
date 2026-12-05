@@ -278,10 +278,12 @@ export function createScene(canvas, vault) {
   }
   return {
     render,
+    hasKnight: () => turntable.children.length > 0,
     async prepareKnight() {
       if (!turntable.children.length) {
-        const {createKnight} = await import("./loot-knight.js");
-        if (!turntable.children.length) turntable.add(createKnight(THREE));
+        const {loadBeachhardt} = await import("./loot/weave/load-beachhardt.js");
+        const model = await loadBeachhardt(THREE);
+        if (!turntable.children.length) turntable.add(model);
       }
     }
   };
