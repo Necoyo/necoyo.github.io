@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101b2c">
-  <meta name="description" content="Find your next hero pick and test your mouse sensitivity with Necoyo’s fan-made Overwatch tools.">
+  <meta name="description" content="Find your strongest heroes, see which ones suit your map and test your mouse sensitivity with Necoyo’s Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
-  <link rel="stylesheet" href="/assets/tools.css">
+  <link rel="stylesheet" href="/assets/tools.css?v=map-picks-1">
   <link rel="stylesheet" href="/assets/inline-loot.css?v=13">
   <script type="module" src="/assets/inline-loot.js?v=14"></script>
 </head>
@@ -15,7 +15,7 @@
   <main>
     <section class="hero" aria-labelledby="page-title">
       <div class="scene" aria-hidden="true"><div class="sun"></div><div class="ridge far"></div><div class="ridge near"></div><div class="outpost"></div></div>
-      <div class="wrap"><h1 id="page-title">Overwatch <span>Tools</span></h1><p>Find your next hero pick or fine-tune your mouse sensitivity before your next match.</p></div>
+      <div class="wrap"><h1 id="page-title">Overwatch <span>Tools</span></h1><p>Find your strongest heroes, match them to the map or fine-tune your mouse sensitivity.</p></div>
     </section>
     
     <section class="library wrap" id="tools" aria-labelledby="library-title">
@@ -29,9 +29,14 @@
           <div class="art" aria-hidden="true"><span class="reticle"></span></div>
           <div class="body"><h3 id="tester-title">Tracking Tester</h3><p>Track moving targets and compare mouse sensitivities by time on target.</p><span class="action" id="tester-link">Launch</span></div>
         </a>
-        <a class="card compare" href="/hero-compare/" aria-label="Hero Compare, coming soon">
-          <div class="art" aria-hidden="true"><span class="panels"><i></i><i></i></span></div>
-          <div class="body"><h3>Hero Compare</h3><p>Compare heroes side by side.</p><span class="action status">Coming soon</span></div>
+        <a class="card maps" href="/hero-coach/map-picks/" aria-labelledby="maps-link maps-title">
+          <div class="art" aria-hidden="true">
+            <svg width="66" height="62" viewBox="0 0 66 62" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 25 4 30v27l18-6 22 6 18-6V24l-12 4M22 37v14m22-13v19"/>
+              <path d="M47 18c0 11-14 23-14 23S19 29 19 18a14 14 0 1 1 28 0Z"/><circle cx="33" cy="18" r="5"/>
+            </svg>
+          </div>
+          <div class="body"><h3 id="maps-title">Map Picks</h3><p>Choose a map or mode to see which of your heroes fits best.</p><span class="action" id="maps-link">Open</span></div>
         </a>
       </div>
     </section>
