@@ -10,7 +10,11 @@
   <link rel="stylesheet" href="/assets/inline-loot.css?v=15">
   <script type="module" src="/assets/inline-loot.js?v=15"></script>
 <link rel="stylesheet" href="/hero-coach/assets/tool-nav.css?v=1">
-<script src="/hero-coach/assets/tool-nav.js?v=1"></script>
+<script src="/hero-coach/assets/tool-nav.js?v=2"></script>
+  <link rel="stylesheet" href="/assets/quick-maps.css?v=1">
+  <script defer src="/hero-coach/map-picks/guide.js"></script>
+  <script defer src="/hero-coach/map-picks/update-data.js"></script>
+  <script defer src="/assets/quick-maps.js?v=1"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -19,6 +23,13 @@
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="support" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7Z"/></symbol>
+    <symbol id="damage" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 20V8l2-4 2 4v12zm7 0V6l2-4 2 4v14zm7 0V8l2-4 2 4v12z"/></symbol>
+    <symbol id="tank" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5q9-6 18 0v7q0 6-9 10-9-4-9-10Z"/></symbol>
+    <symbol id="attack" viewBox="0 0 24 24"><path d="M4 13 12 5l8 8M4 20l8-8 8 8"/></symbol>
+    <symbol id="defense" viewBox="0 0 24 24"><path d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6zM12 8v8"/></symbol>
   </svg>
 <nav class="tool-nav" aria-label="Overwatch tools">
   <div class="tool-row">
@@ -43,6 +54,23 @@
         <p>Find your best heroes, plan for a map or fine-tune your aim.</p>
       </div>
     </header>
+    <section class="quick wrap" id="quickMaps" aria-labelledby="quickTitle" hidden>
+      <h2 id="quickTitle">Quick <span>Map Picks</span></h2>
+      <div class="quick-roles" role="group" aria-label="Your role">
+        <button type="button" data-role="support"><svg aria-hidden="true"><use href="#support"/></svg>Support</button>
+        <button type="button" data-role="damage"><svg aria-hidden="true"><use href="#damage"/></svg>DPS</button>
+        <button type="button" data-role="tank"><svg aria-hidden="true"><use href="#tank"/></svg>Tank</button>
+      </div>
+      <div class="quick-search">
+        <svg aria-hidden="true"><use href="#find"/></svg>
+        <input id="quickSearch" type="search" placeholder="Find a map or mode" autocomplete="off" aria-label="Find a map or mode" aria-controls="quickResults" aria-keyshortcuts="/">
+        <button id="quickToggle" type="button" aria-controls="quickMenu" aria-expanded="false" aria-label="Browse maps"><svg aria-hidden="true"><use href="#down"/></svg></button>
+        <div id="quickMenu" hidden>
+          <div class="quick-filters" role="group" aria-label="Filter by mode"></div>
+          <div id="quickResults" role="group" aria-label="Matching maps"></div>
+        </div>
+      </div>
+    </section>
     <section class="library wrap" id="tools" aria-labelledby="library-title">
       <h2 id="library-title">Tool library</h2>
       <div class="cards">
