@@ -56,19 +56,32 @@ let preparing = false;
 
 function render(time) {
   frame = 0;
-  if (!scene || !inView) return;
+  if (!scene) return;
   turn += (targetTurn - turn) * (reduced.matches ? 1 : .22);
   const elapsed = (time - stateStart) / 1000;
-  scene.render({
-    state, elapsed, time:time/1000, turn,
-    legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
-  });
+  const firstFrame = vault.dataset.render === "loading";
+  try {
+    scene.render({
+      state, elapsed, time:time/1000, turn,
+      legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
+    });
+  } catch (error) {
+    if (!firstFrame) throw error;
+    useFallback(error);
+    return;
+  }
+  if (firstFrame) enableBox("3d");
   if (!reduced.matches && (state === "ready" || state === "opening" ||
       (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
 }
 
+// Initialization and resizing need one frame even below the fold. Only
+// keep animating while the stage is visible.
+function drawOnce() {
+  if (scene && !frame) frame = requestAnimationFrame(render);
+}
 function requestFrame() {
-  if (scene && inView && !frame) frame = requestAnimationFrame(render);
+  if (inView) drawOnce();
 }
 
 function setState(next) {
@@ -84,7 +97,7 @@ new IntersectionObserver(([entry]) => {
 }).observe(vault);
 new ResizeObserver(() => {
   if (state === "opening") measureLandings();
-  requestFrame();
+  drawOnce();
 }).observe(vault);
 reduced.addEventListener("change",requestFrame);
 if (sound.checked) prepareLootAudio();
@@ -93,13 +106,23 @@ sound.addEventListener("change",() => {
   if (sound.checked) prepareLootAudio();
 });
 
+function enableBox(mode) {
+  vault.dataset.render = mode;
+  vault.setAttribute("aria-busy","false");
+  openBox.disabled = false;
+  guide.textContent = mode === "3d" ? "Select the crate to open it" : "3D preview unavailable. You can still open the box.";
+}
+
+function useFallback(error) {
+  scene = undefined;
+  enableBox("fallback");
+  console.info("The 3D loot stage is unavailable.",error.message);
+}
+
 import("./loot-scene.js?v=14").then(({createScene}) => {
   scene = createScene(canvas,vault);
-  vault.dataset.render = "3d";
-  requestFrame();
-}).catch(error => {
-  console.info("The 3D loot stage is unavailable.",error.message);
-});
+  drawOnce();
+}).catch(useFallback);
 
 function buildDrop(item) {
   const button = document.createElement("button");
@@ -134,6 +157,7 @@ function buildDrop(item) {
 function showFeature(item,button) {
   const gold = item === legendary;
   activeDrop = button;
+  guide.textContent = gold ? "Legendary reward" : "Inspecting reward";
   byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
   featureName.textContent = item.name;
   const help = byId("feature-help");
@@ -175,6 +199,7 @@ function showFeature(item,button) {
 backDrops.addEventListener("click",() => {
   feature.hidden = true;
   drops.hidden = false;
+  guide.textContent = "Select a reward to inspect it";
   setState("drops");
   activeDrop?.focus({preventScroll:true});
 });

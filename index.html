@@ -3,55 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2c">
+  <meta name="theme-color" content="#0e1929">
   <meta name="description" content="Find your strongest heroes, see which ones suit your map and test your mouse sensitivity with Necoyo’s Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
-  <link rel="stylesheet" href="/assets/tools.css?v=map-picks-1">
-  <link rel="stylesheet" href="/assets/inline-loot.css?v=13">
-  <script type="module" src="/assets/inline-loot.js?v=14"></script>
+  <link rel="stylesheet" href="/assets/tools.css?v=library-2">
+  <link rel="stylesheet" href="/assets/inline-loot.css?v=15">
+  <script type="module" src="/assets/inline-loot.js?v=15"></script>
 </head>
 <body>
-  <nav class="tool-bar" aria-label="Site navigation"><div><a class="tools-home" href="/" aria-label="Overwatch Tools home"><span aria-hidden="true" class="home-icon">⌂</span> Overwatch Tools</a><div class="bar-links"><a href="#tools">Tool library</a><span class="maker">NECOYO</span></div></div></nav>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="home" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h5v-6h4v6h5V9"/></symbol>
+    <symbol id="crate" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5v4"/></symbol>
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  </svg>
+  <nav aria-label="Site navigation">
+    <div class="bar wrap">
+      <a class="home" href="/"><svg aria-hidden="true"><use href="#home"/></svg>Overwatch Tools</a>
+      <a href="#tools">Tool library</a>
+      <a href="#loot"><svg aria-hidden="true"><use href="#crate"/></svg>Loot box</a>
+    </div>
+  </nav>
   <main>
-    <section class="hero" aria-labelledby="page-title">
-      <div class="scene" aria-hidden="true"><div class="sun"></div><div class="ridge far"></div><div class="ridge near"></div><div class="outpost"></div></div>
-      <div class="wrap"><h1 id="page-title">Overwatch <span>Tools</span></h1><p>Find your strongest heroes, match them to the map or fine-tune your mouse sensitivity.</p></div>
-    </section>
-    
+    <header>
+      <picture aria-hidden="true">
+        <source media="(max-width: 38rem)" srcset="/hero-coach/assets/images/gibraltar-mobile.jpg">
+        <img src="/hero-coach/assets/images/gibraltar-desktop.jpg" alt="" fetchpriority="high">
+      </picture>
+      <div class="wrap">
+        <h1>Overwatch <span>Tools</span></h1>
+        <p>Find your best heroes, plan for a map or fine-tune your aim.</p>
+      </div>
+    </header>
     <section class="library wrap" id="tools" aria-labelledby="library-title">
       <h2 id="library-title">Tool library</h2>
       <div class="cards">
-        <a class="card coach" href="https://necoyo.github.io/hero-coach/" aria-labelledby="coach-link coach-title">
-          <div class="art" aria-hidden="true"><span class="bars"><i></i><i></i><i></i></span></div>
-          <div class="body"><h3 id="coach-title">Hero Coach</h3><p>See which heroes suit you based on your Competitive and Quick Play stats.</p><span class="action" id="coach-link">Open</span></div>
+        <a class="card coach" href="/hero-coach/" aria-labelledby="coach-title" aria-describedby="coach-help coach-profile">
+          <div class="art roster" aria-hidden="true">
+            <img src="https://d15f34w2p8l1cc.cloudfront.net/overwatch/551fbe070c16fdfcc17f7f1de63af22c53e7d2f1340fc2f3172441504527bc4e.png" alt="">
+            <img src="https://d15f34w2p8l1cc.cloudfront.net/overwatch/4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png" alt="">
+            <img src="https://d15f34w2p8l1cc.cloudfront.net/overwatch/c0167d251e57b0aa2b1e16c37d87f0e7c77263db9dd0503d77b5f2589bf3e4a0.png" alt="">
+          </div>
+          <div class="body">
+            <h3 id="coach-title">Hero Coach</h3>
+            <p id="coach-help">Find your strongest heroes by role using your Competitive and Quick Play stats.</p>
+            <div class="foot">
+              <small id="coach-profile"><svg aria-hidden="true"><use href="#person"/></svg>Public profile required</small>
+              <span class="action">Open <svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </div>
+          </div>
         </a>
-        <a class="card tracking" href="https://necoyo.github.io/hero-coach/OW2-Tracking-Tester.html" aria-labelledby="tester-link tester-title">
-          <div class="art" aria-hidden="true"><span class="reticle"></span></div>
-          <div class="body"><h3 id="tester-title">Tracking Tester</h3><p>Track moving targets and compare mouse sensitivities by time on target.</p><span class="action" id="tester-link">Launch</span></div>
+        <a class="card maps" href="/hero-coach/map-picks/" aria-labelledby="maps-title" aria-describedby="maps-help maps-profile">
+          <div class="art map" aria-hidden="true">
+            <svg viewBox="0 0 44 56"><path d="M22 51C17 43 4 33 4 21a18 18 0 0 1 36 0c0 12-13 22-18 30Z"/><circle cx="22" cy="21" r="7"/></svg>
+          </div>
+          <div class="body">
+            <h3 id="maps-title">Map Picks</h3>
+            <p id="maps-help">Choose a map and side to see your best heroes or request general picks.</p>
+            <div class="foot">
+              <small id="maps-profile"><svg aria-hidden="true"><use href="#person"/></svg>Public profile optional</small>
+              <span class="action">Open <svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </div>
+          </div>
         </a>
-        <a class="card maps" href="/hero-coach/map-picks/" aria-labelledby="maps-link maps-title">
-          <div class="art" aria-hidden="true">
-            <svg width="66" height="62" viewBox="0 0 66 62" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 25 4 30v27l18-6 22 6 18-6V24l-12 4M22 37v14m22-13v19"/>
-              <path d="M47 18c0 11-14 23-14 23S19 29 19 18a14 14 0 1 1 28 0Z"/><circle cx="33" cy="18" r="5"/>
+        <a class="card tracking" href="/hero-coach/OW2-Tracking-Tester.html" aria-labelledby="tester-title" aria-describedby="tester-help tester-profile">
+          <div class="art target" aria-hidden="true">
+            <svg viewBox="0 0 380 150" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <radialGradient id="ball" cx=".35" cy=".28" r=".75">
+                  <stop stop-color="#f0fffd"/><stop offset=".38" stop-color="#7fffea"/><stop offset="1" stop-color="#10a995"/>
+                </radialGradient>
+              </defs>
+              <path d="M-5 104Q75 8 145 59T270 92Q331 62 385 97" stroke="#90e5e2" stroke-dasharray="4 7" opacity=".65"/>
+              <g fill="#88eee4" stroke="none"><circle cx="111" cy="42" r="11" opacity=".12"/><circle cx="138" cy="54" r="14" opacity=".28"/><circle cx="165" cy="72" r="16" opacity=".48"/></g>
+              <circle cx="197" cy="88" r="19" fill="url(#ball)" stroke="#dafffa"/>
+              <g stroke="white" stroke-width="2.6"><circle cx="190" cy="75" r="35" stroke-width="1.5" opacity=".76"/>
+                <path d="M190 29v17m0 58v17m-46-46h17m58 0h17M179 75h7m8 0h7m-11-11v7m0 8v7"/>
+              </g>
             </svg>
           </div>
-          <div class="body"><h3 id="maps-title">Map Picks</h3><p>Choose a map or mode to see which of your heroes fits best.</p><span class="action" id="maps-link">Open</span></div>
+          <div class="body">
+            <h3 id="tester-title">Tracking Tester</h3>
+            <p id="tester-help">Follow a moving target to see which mouse sensitivity keeps your aim on track.</p>
+            <div class="foot">
+              <small id="tester-profile"><svg aria-hidden="true"><use href="#mouse"/></svg>No profile needed</small>
+              <span class="action">Launch <svg aria-hidden="true"><use href="#arrow"/></svg></span>
+            </div>
+          </div>
         </a>
       </div>
     </section>
     <section id="loot" class="loot wrap" aria-labelledby="loot-title">
       <div class="loot-heading">
-        <h2 id="loot-title">Loot box</h2>
-        <span id="loot-guide">Select the crate to open it</span>
+        <h2 id="loot-title"><svg aria-hidden="true"><use href="#crate"/></svg>Loot box</h2>
+        <p>Try a fan-made loot box. Rewards are just for fun and stay on this page.</p>
+        <span id="loot-guide" role="status">Loading loot box…</span>
       </div>
-      <div id="vault" class="vault" data-state="ready">
+      <div id="vault" class="vault" data-state="ready" data-render="loading" aria-busy="true">
+        <div class="loading" aria-hidden="true"><i></i><i></i><i></i></div>
         <canvas id="loot-canvas" aria-hidden="true"></canvas>
         <div class="stage-floor" aria-hidden="true"></div>
         <div class="stage-aperture" aria-hidden="true"></div>
         <div class="launch-light" aria-hidden="true"></div>
-        <button id="open-box" class="crate-target" type="button" aria-label="Open loot box" aria-describedby="loot-guide">
-          <span class="sr">Open loot box</span>
+        <button id="open-box" disabled class="crate-target" type="button" aria-label="Open loot box" aria-describedby="loot-guide">
+          <span class="open-label">Open loot box</span>
         </button>
         <div class="drops" id="drops" hidden></div>
         <section id="loot-feature" class="loot-feature" aria-labelledby="feature-name" hidden>
