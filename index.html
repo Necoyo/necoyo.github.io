@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/assets/tools.css?v=library-2">
   <link rel="stylesheet" href="/assets/inline-loot.css?v=15">
   <script type="module" src="/assets/inline-loot.js?v=15"></script>
+<link rel="stylesheet" href="/hero-coach/assets/tool-nav.css?v=1">
+<script src="/hero-coach/assets/tool-nav.js?v=1"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,13 +20,18 @@
     <symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
   </svg>
-  <nav aria-label="Site navigation">
-    <div class="bar wrap">
-      <a class="home" href="/"><svg aria-hidden="true"><use href="#home"/></svg>Overwatch Tools</a>
-      <a href="#tools">Tool library</a>
-      <a href="#loot"><svg aria-hidden="true"><use href="#crate"/></svg>Loot box</a>
+<nav class="tool-nav" aria-label="Overwatch tools">
+  <div class="tool-row">
+    <a class="tool-home" data-tool href="#tools" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 11 10-9 10 9M5 9v12h5v-6h4v6h5V9"/></svg>Overwatch Tools</a>
+    <div class="tool-links">
+      <a data-tool href="/hero-coach/">Hero Coach</a>
+      <a data-tool href="/hero-coach/map-picks/">Map Picks</a>
+      <a data-tool href="/hero-coach/OW2-Tracking-Tester.html">Tracking Tester</a>
     </div>
-  </nav>
+    <span data-profile-badge hidden></span>
+    <a class="tool-loot" href="#loot"><svg aria-hidden="true"><use href="#crate"/></svg>Loot box</a>
+  </div>
+</nav>
   <main>
     <header>
       <picture aria-hidden="true">
@@ -39,7 +46,7 @@
     <section class="library wrap" id="tools" aria-labelledby="library-title">
       <h2 id="library-title">Tool library</h2>
       <div class="cards">
-        <a class="card coach" href="/hero-coach/" aria-labelledby="coach-title" aria-describedby="coach-help coach-profile">
+        <a data-tool class="card coach" href="/hero-coach/" aria-labelledby="coach-title" aria-describedby="coach-help coach-profile">
           <div class="art roster" aria-hidden="true">
             <img src="https://d15f34w2p8l1cc.cloudfront.net/overwatch/551fbe070c16fdfcc17f7f1de63af22c53e7d2f1340fc2f3172441504527bc4e.png" alt="">
             <img src="https://d15f34w2p8l1cc.cloudfront.net/overwatch/4504f6f15cb3feaa92ecd38e01dcf751cb5abdac2e0bb52d0555727e53277502.png" alt="">
@@ -54,7 +61,7 @@
             </div>
           </div>
         </a>
-        <a class="card maps" href="/hero-coach/map-picks/" aria-labelledby="maps-title" aria-describedby="maps-help maps-profile">
+        <a data-tool class="card maps" href="/hero-coach/map-picks/" aria-labelledby="maps-title" aria-describedby="maps-help maps-profile">
           <div class="art map" aria-hidden="true">
             <svg viewBox="0 0 44 56"><path d="M22 51C17 43 4 33 4 21a18 18 0 0 1 36 0c0 12-13 22-18 30Z"/><circle cx="22" cy="21" r="7"/></svg>
           </div>
@@ -67,7 +74,7 @@
             </div>
           </div>
         </a>
-        <a class="card tracking" href="/hero-coach/OW2-Tracking-Tester.html" aria-labelledby="tester-title" aria-describedby="tester-help tester-profile">
+        <a data-tool class="card tracking" href="/hero-coach/OW2-Tracking-Tester.html" aria-labelledby="tester-title" aria-describedby="tester-help tester-profile">
           <div class="art target" aria-hidden="true">
             <svg viewBox="0 0 380 150" preserveAspectRatio="xMidYMid slice">
               <defs>
