@@ -1,12 +1,13 @@
 import * as THREE from "./loot/three.module.min.js";
-import { createCrate } from "./loot-crate.js?v=4";
-import { impactAt, unlockAt, releaseAt, launchAt, landAt } from "./loot-motion.js?v=21";
+import { createCrate } from "./loot-crate.js?v=23";
+import { impactAt, releaseAt, landAt } from "./loot-motion.js?v=23";
 import { makeBurst } from "./loot-burst.js?v=20";
-import { createEruption } from "./loot-eruption.js";
+import { createEffects } from "./loot-effects.js?v=23";
+import { createFlight } from "./loot-flight.js?v=23";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
 const clamp = THREE.MathUtils.clamp;
-const ease = t => t * t * (3 - 2 * t);
+const smooth = THREE.MathUtils.smoothstep;
 
 export function createScene(canvas, vault) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
@@ -16,12 +17,13 @@ export function createScene(canvas, vault) {
   renderer.toneMappingExposure = 1.06;
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const crateView = new THREE.Vector3(-3.85,2.38,7.48).normalize();
+  const crateView = new THREE.Vector3();
   const skinView = new THREE.Vector3(3.55,3.35,7.1).normalize();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3();
   const mark = new THREE.Vector3();
-  scene.add(new THREE.HemisphereLight(0xbad7f3,0x33415b,1.52));
+  const ambient=new THREE.HemisphereLight(0xbad7f3,0x33415b,1.52);
+  scene.add(camera,ambient);
   const key = new THREE.DirectionalLight(0xffedd7,3.25);
   key.position.set(1.5,7,5);
   scene.add(key);
@@ -49,124 +51,47 @@ export function createScene(canvas, vault) {
   scene.environment = lightMap;
   scene.environmentIntensity = .76;
 
+
+  const stage = new THREE.Group();
+  scene.add(stage);
   const crate = createCrate(THREE);
-  crate.group.scale.set(.98,1.22,.96);
-  scene.add(crate.group);
-  const glow = new THREE.PointLight(0x88ccff,0,10,2);
-  glow.position.set(0,2.9,1);
-  scene.add(glow);
-
-  // A single textured plane keeps the illuminated markings on the floor as the camera moves.
-  const pad = document.createElement("canvas");
-  pad.width = pad.height = 768;
-  const lines = pad.getContext("2d");
-  lines.translate(384,384);
-  lines.strokeStyle = lines.shadowColor = "#fff";
-  lines.shadowBlur = 12;
-  for (const [radius,thickness,dash,alpha] of [
-    [265,2,[],.35], [290,5,[222,81.7],.95], [310,11,[2,14.23],.52], [335,2,[],.34]
-  ]) {
-    lines.globalAlpha = alpha;
-    lines.lineWidth = thickness;
-    lines.setLineDash(dash);
-    lines.beginPath();
-    lines.arc(0,0,radius,0,Math.PI*2);
-    lines.stroke();
-  }
-  const platform = new THREE.Mesh(new THREE.PlaneGeometry(5.5,5.5),new THREE.MeshBasicMaterial({
-    map:new THREE.CanvasTexture(pad),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
-  }));
-  platform.rotation.x = -Math.PI/2;
-  platform.position.y = .012;
-  scene.add(platform);
-
-  const gradient = document.createElement("canvas");
-  gradient.width = gradient.height = 96;
-  const ctx = gradient.getContext("2d");
-  const fade = ctx.createRadialGradient(48,48,1,48,48,47);
-  fade.addColorStop(0,"#fff");
-  fade.addColorStop(.42,"#ffffffa6");
-  fade.addColorStop(1,"#ffffff00");
-  ctx.fillStyle = fade;
-  ctx.fillRect(0,0,96,96);
-  const falloffMap = new THREE.CanvasTexture(gradient);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.2),new THREE.MeshBasicMaterial({
-    map:falloffMap,color:0x030916,transparent:true,depthWrite:false
-  }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.x = -.12;
-  shadow.position.y = .008;
-  scene.add(shadow);
-
-  const pulse = new THREE.Mesh(new THREE.TorusGeometry(.8,.018,8,66),new THREE.MeshBasicMaterial({
-    color:0x8bdfff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending
-  }));
-  pulse.rotation.x = -Math.PI/2;
-  pulse.position.y = .025;
-  scene.add(pulse);
-
-  const eruption = createEruption(THREE);
+  stage.add(crate.group);
+  const glow = new THREE.PointLight(0xffe6a3,0,6,2);
+  glow.position.set(0,3.18,0);
+  stage.add(glow);
+  const effects = createEffects(THREE,stage);
+  const fly = createFlight(THREE,camera);
   const burst = makeBurst(THREE);
-  scene.add(eruption.root,burst.root);
+  stage.add(burst.root);
 
-  const discDiameter = .57;
-  const discGeometry = new THREE.CylinderGeometry(.257,discDiameter/2,.087,32);
-  const coreGeometry = new THREE.CylinderGeometry(.21,.21,.012,32);
-  const rimGeometry = new THREE.TorusGeometry(.238,.015,8,28);
-  const bossGeometry = new THREE.CylinderGeometry(.125,.125,.014,24);
-  const goldLight = new THREE.Color(TIER_LIGHTS.legendary);
-  const discs = Array.from({length:4},() => {
-    const disc = new THREE.Group();
-    const metal = new THREE.MeshStandardMaterial({color:0x8c9aaa,metalness:.7,roughness:.27});
-    const material = new THREE.MeshStandardMaterial({color:0xe4f6ff,emissive:0x99ccff,emissiveIntensity:1.55});
-    const upper = new THREE.Mesh(coreGeometry,material);
-    upper.position.y = .048;
-    const edge = new THREE.Mesh(rimGeometry,material);
-    edge.rotation.x = -Math.PI/2;
-    edge.position.y = .044;
-    // Give the underside a luminous rim, visible during the tumble.
-    const lower = upper.clone();
-    lower.position.y = -.048;
-    const lowerEdge = edge.clone();
-    lowerEdge.position.y = -.044;
-    const hub = new THREE.Mesh(bossGeometry,metal);
-    hub.position.y = -.057;
-    disc.add(new THREE.Mesh(discGeometry,metal),upper,edge,lower,lowerEdge,hub);
-    const trailGeometry = new THREE.BufferGeometry();
-    const streak = new THREE.BufferAttribute(new Float32Array(24*3),3);
-    const strength = new THREE.BufferAttribute(new Float32Array(24*4),4);
-    for (let j=0;j<streak.count;j++) {
-      const t = (1-j/streak.count)**2;
-      strength.setXYZW(j,1,1,1,t);
+  // The key casts a long shadow to the right, with a tighter contact
+  // patch beneath the feet. Bake the penumbra once, then track the drop.
+  function makeShadow(contact) {
+    const pad=document.createElement("canvas");
+    pad.width=pad.height=256;
+    const ctx=pad.getContext("2d");
+    ctx.fillStyle="#fff";
+    ctx.filter=contact ? "blur(13px)" : "blur(1px)";
+    ctx.beginPath();
+    if(contact) ctx.roundRect(24,24,208,208,20);
+    else {
+      ctx.moveTo(11,243);
+      ctx.lineTo(11,112);
+      ctx.lineTo(98,16);
+      ctx.lineTo(242,16);
+      ctx.lineTo(242,144);
+      ctx.lineTo(146,243);
     }
-    trailGeometry.setAttribute("position",streak);
-    trailGeometry.setAttribute("color",strength);
-    const trail = new THREE.Points(trailGeometry,new THREE.PointsMaterial({
-      map:falloffMap,vertexColors:true,transparent:true,opacity:.18,depthWrite:false,
-      blending:THREE.AdditiveBlending,toneMapped:false
-    }));
-    trail.frustumCulled = false;
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map:falloffMap,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false
-    }));
-    // A fixed set of glowing motes follows the actual arc, even on a two-row layout.
-    const dust = new THREE.BufferGeometry();
-    const positions = new THREE.BufferAttribute(new Float32Array(36*3),3);
-    const colors = new THREE.BufferAttribute(new Float32Array(36*4),4);
-    for (let j=0;j<positions.count;j++) {
-      const brightness = (1-j/positions.count)**1.4;
-      colors.setXYZW(j,1,1,1,brightness);
-    }
-    dust.setAttribute("position",positions);
-    dust.setAttribute("color",colors);
-    const wake = new THREE.Points(dust,new THREE.PointsMaterial({
-      map:falloffMap,vertexColors:true,size:.09,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
-    }));
-    wake.frustumCulled = false;
-    scene.add(disc,trail,halo,wake);
-    return {disc,material,trail,halo,wake};
-  });
-
+    ctx.fill();
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(contact?3.46:5.35,contact?3.46:3.24),
+      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(pad),color:0x101c3b,
+        transparent:true,depthWrite:false,toneMapped:false}));
+    mesh.rotation.x=-Math.PI/2;
+    mesh.position.y=.003;
+    stage.add(mesh);
+    return mesh;
+  }
+  const shade=makeShadow(false),contact=makeShadow(true);
   const sparksCount = 74;
   const speeds = Array.from({length:sparksCount},(_,i) => ({
     angle:i * 2.39996, radius:.4 + (i % 7) * .17, height:1.55 + (i % 9) * .23
@@ -206,12 +131,16 @@ export function createScene(canvas, vault) {
   const stageRim = new THREE.DirectionalLight(0xffc073,0);
   scene.add(spotlight,stageRim,stageRim.target);
   const worldUp = new THREE.Vector3(0,1,0);
-  let floorLift = -1;
+
 
   let ratio = 1;
+  let lastWidth=0, lastHeight=0;
   function resize() {
     const width = Math.max(1,vault.clientWidth);
     const height = Math.max(1,vault.clientHeight);
+    if(width===lastWidth && height===lastHeight) return;
+    lastWidth=width;
+    lastHeight=height;
     ratio = width / height;
     renderer.setSize(width,height,false);
   }
@@ -219,149 +148,82 @@ export function createScene(canvas, vault) {
   observer.observe(vault);
   resize();
 
-  function moveCamera(legendary,openingAge,release,flight) {
-    const narrow = ratio < 1.33;
-    const recoilAge = openingAge-release;
-    const arc = recoilAge/flight;
-    const panBack = 1-ease(clamp((arc-.48)/.49,0,1));
-    const pushIn = .34 * ease(clamp(openingAge/release,0,1)) * (1-ease(clamp(recoilAge/.25,0,1)));
-    const rise = ease(clamp((recoilAge+.115)/.235,0,1)) * panBack;
-    const recoil = recoilAge >= 0 && recoilAge < .24 ? Math.sin(recoilAge*45)*Math.exp(-recoilAge*19) : 0;
-    const lift = ease(clamp(arc/.39,0,1)) * panBack;
-    if (lift !== floorLift) {
-      vault.style.setProperty("--loot-camera-lift",lift);
-      floorLift = lift;
-    }
-    const size = legendary ? (narrow ? Math.max(5.85,3.75/ratio) : 4.40) : Math.max(3.95,3.65 / ratio)-pushIn+rise*(narrow ? 1.76 : 1.68)+.1*recoil;
-    camera.left = -size * ratio / 2;
-    camera.right = -camera.left;
-    camera.top = size / 2;
-    camera.bottom = -camera.top;
-    camera.near = .1;
-    camera.far = 35;
-    const aimY = legendary ? (narrow ? 2.42 : 1.80) : 1.27+.93*rise+3.14*lift;
-    mark.set(-.125*recoil,aimY+.23*recoil,0);
-    const forward = legendary ? skinView : crateView;
-    side.crossVectors(worldUp,forward).normalize();
-    up.crossVectors(forward,side).normalize();
-    camera.position.copy(forward).multiplyScalar(10).add(mark);
+  const screenY=(y,height)=>up.y*(y-mark.y)/height;
+  function aim(size,direction,y) {
+    camera.left=-size*ratio/2;
+    camera.right=-camera.left;
+    camera.top=size/2;
+    camera.bottom=-camera.top;
+    camera.near=.1;
+    camera.far=50;
+    mark.set(0,y,0);
+    side.crossVectors(worldUp,direction).normalize();
+    up.crossVectors(direction,side).normalize();
+    camera.position.copy(direction).multiplyScalar(15).add(mark);
     camera.lookAt(mark);
     camera.updateProjectionMatrix();
-    return legendary && !narrow ? size * ratio * .17 : 0;
   }
 
-  // Orient the arc in the camera plane. End at the measured pedestal, independent
-  // of aspect ratio or camera lift. The two rows on mobile use separate lanes.
-  const mote = new THREE.Vector3();
-  function flightPosition(vector,progress,destination,index,fan) {
-    const spread = 1-(1-progress)**2.32;
-    const arc = 4*progress*(1-progress);
-    const peak = destination.twoRows ? (index < 2 ? .218 : .052) : .218+.009*index;
-    const descent = progress**3;
-    const x = destination.x*spread + fan*.018*arc;
-    const y = .012*(1-progress) + peak*arc + destination.y*descent;
-    vector.copy(mark).addScaledVector(side,x*camera.right*2).addScaledVector(up,y*camera.top*2);
-  }
-
-  function render({state,elapsed,time,turn,legendary,tiers,motion,landingPoints}) {
+  function render({state,elapsed,turn,legendary,tiers,motion,landingPoints}) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
-    const release = releaseAt;
-    const flight = landAt(0,solo)-release;
-    const shift = moveCamera(showingSkin,playing ? elapsed : -1,release,flight);
-    const burstAge = elapsed-release;
-    const retreat = playing ? ease(clamp((burstAge-.165)/.285,0,1)) : 0;
-    const winding = clamp((elapsed-unlockAt)/(release-unlockAt),0,1);
-    const progress = !playing ? 0 : burstAge < 0
-      ? .565 * (.75*winding + .25*winding*winding)
-      : .565 + .435 * (1-Math.pow(1-clamp(burstAge/.17,0,1),2.6));
-    const goldenBurst = legendary && burstAge >= 0;
-    crate.group.visible = state === "ready" || (playing && retreat < .995);
-    shadow.visible = crate.group.visible;
-    shadow.material.opacity = 1-retreat;
-    const kick = playing && burstAge >= 0 && burstAge < .15 ? Math.sin(Math.PI*burstAge/.15)*.10 : 0;
-    // A short lift, hard landing and damped rebound before the locks turn.
-    const impactAge = elapsed-impactAt;
-    const lift = !playing ? 0 : impactAge < 0
-      ? .31*Math.sin(Math.PI*clamp(elapsed/impactAt,0,1))
-      : .11*Math.sin(impactAge*36)*Math.exp(-impactAge*14);
-    crate.group.position.y = lift+kick-retreat*2.65;
-    if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
-    const charge = playing ? ease(clamp((winding-.1)/.9,0,1)) : 0;
-    const strain = playing && burstAge < 0 ? charge*charge : 0;
-    crate.group.rotation.y = Math.sin(elapsed*48)*.036*strain;
-    crate.group.position.y += strain*.071*Math.abs(Math.sin(elapsed*31));
-    const blast = playing && burstAge >= 0 ? Math.exp(-burstAge*9) : 0;
-    const highlight = legendary ? TIER_LIGHTS.legendary : tiers.includes("epic") ? TIER_LIGHTS.epic : TIER_LIGHTS.rare;
-    burst.launch(playing ? burstAge : -1,ratio,highlight,0,.015,solo?1.1:1);
-    glow.color.setHex(burstAge >= 0 ? highlight : TIER_LIGHTS.rare);
-    if (legendary && burstAge < 0) glow.color.lerp(goldLight,strain);
-    platform.visible = crate.group.visible;
-    if (platform.visible) {
-      platform.material.color.setHex(0x62eade).lerp(glow.color,charge);
-      platform.material.opacity = (.67 + (motion ? .07*Math.sin(time*2) : 0) + .25*charge)*(1-retreat);
-      platform.scale.setScalar(1-.12*charge+.2*blast);
-    }
-    glow.intensity = (solo ? 146 : 116)*blast + (12*charge+10*strain)*(1-retreat)*(1-blast);
-    const pulseAge = burstAge < 0 ? impactAge : burstAge;
-    pulse.visible = playing && pulseAge >= 0 && pulseAge < .35;
-    if (pulse.visible) {
-      pulse.scale.setScalar(.8+(burstAge < 0 ? 2.8 : 5.25)*(1-Math.exp(-pulseAge*13)));
-      pulse.material.opacity = (burstAge < 0 ? .55 : 1)*Math.exp(-pulseAge*11);
-      pulse.material.color.copy(glow.color);
-    }
-    eruption.render(playing ? burstAge*(solo ? .78 : 1.08) : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
-    for (const [i,{disc,material,trail,halo,wake}] of discs.entries()) {
-      const launch = launchAt(i);
-      const airborne = elapsed-launch;
-      const progress = airborne/(landAt(i,solo)-launch);
-      const destination = landingPoints[i];
-      burst.hits[i](playing && destination ? (elapsed-landAt(i,solo))*1.65 : -1,
-        ratio,TIER_LIGHTS[tiers[i]],destination?.x,destination?.y,solo ? .99:.36);
-      disc.visible = trail.visible = halo.visible = wake.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
-      if (!disc.visible) continue;
-      const fan = destination.twoRows ? (i<2 ? 1 : -1)*Math.sign(destination.x)*2.5 : i-(tiers.length-1)/2;
-      flightPosition(disc.position,progress,destination,i,fan);
-      const growth = 1-Math.pow(1-clamp(airborne/.095,0,1),3);
-      const launchScale = .69+growth*(solo ? 1.72 : ratio < 1.33 ? .62 : 1.13);
-      const landingScale = destination.width*camera.right*2/discDiameter;
-      const scale = THREE.MathUtils.lerp(launchScale,landingScale,ease(clamp((progress-.78)/.22,0,1)));
-      disc.scale.setScalar(scale);
-      const level = 1-ease(clamp((progress-.86)/.14,0,1));
-      disc.rotation.set(Math.PI*4*progress+.52*Math.sin(progress*6.28),progress*7,fan*.42*Math.sin(progress*Math.PI)*level);
-      const px = canvas.height/(camera.top-camera.bottom);
-      const streak = trail.geometry.attributes.position;
-      for (let j=0;j<streak.count;j++) {
-        const t = Math.max(0,progress-.27*j/streak.count);
-        flightPosition(mote,t,destination,i,fan);
-        streak.setXYZ(j,mote.x,mote.y,mote.z);
+    const t = playing ? Math.max(0,elapsed) : -1;
+    const age = t-releaseAt;
+    const narrow = ratio<1.33;
+    const skinHeight = narrow ? Math.max(5.85,3.75/ratio) : 4.40;
+    const shift = showingSkin && !narrow ? skinHeight*ratio*.17 : 0;
+    stage.visible = state==="ready" || playing;
+    if (stage.visible) {
+      key.position.set(-6.3,6,3.8);
+      key.intensity=4.1;
+      rim.intensity=1.58;
+      ambient.intensity=2.27;
+      ambient.color.setHex(0xe6f4ff);
+      ambient.groundColor.setHex(0x909db3);
+      const hit=t-impactAt;
+      const dip=hit>=0 ? Math.sin(hit*49)*Math.exp(-hit*15) : 0;
+      const push=smooth(t,.866,2.18);
+      const zoom=smooth(age,.111,.227);
+      const tilt=smooth(age,.197,.384);
+      const sky=smooth(age,.185,.338);
+      const pitch=.287-.214*(1-smooth(t,.085,.244))*(playing?1:0)-.994*tilt;
+      const yaw=-.56-(playing ? .131:0)*(1-smooth(t,.03,.254));
+      crateView.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw));
+      const height=playing ? Math.max(7.85-1.32*push-2.98*zoom,4.18/ratio-zoom*.48) : Math.max(5.31,4.33/ratio);
+      const target=playing ? 1.528+.88*dip+.099*push+.33*zoom+8.8*tilt : 1.26;
+      aim(height,crateView,target);
+      const color=legendary ? TIER_LIGHTS.legendary : tiers.includes("epic") ? TIER_LIGHTS.epic : TIER_LIGHTS.rare;
+      crate.group.visible=shade.visible=contact.visible=age<.38;
+      if (crate.group.visible) {
+        crate.animate(t,color);
+        const lift=crate.group.position.y;
+        shade.position.set(1.29+lift*1.52,.003,-.115-lift*.15);
+        shade.material.opacity=.67/(1+.38*lift);
+        contact.material.opacity=.84/(1+lift*3.1);
       }
-      streak.needsUpdate = true;
-      trail.material.size = px*launchScale*.56;
-      trail.material.opacity = .166*level*Math.min(1,progress*10);
-      trail.material.color.setHex(TIER_LIGHTS[tiers[i]]);
-      material.color.setHex(TIER_LIGHTS[tiers[i]]);
-      material.emissive.copy(material.color);
-      halo.position.copy(disc.position);
-      halo.scale.setScalar(scale*1.52);
-      halo.material.color.copy(material.color);
-      halo.material.opacity = .48 + .32*(1-level);
-      const positions = wake.geometry.attributes.position;
-      wake.material.size = Math.max(3,px*.114);
-      wake.material.color.copy(material.color);
-      wake.material.opacity = Math.min(1,progress*8)*level;
-      for (let j=0;j<positions.count;j++) {
-        const age = j/positions.count;
-        const radius = (.075+.46*age)*(1+.23*Math.sin(j*13));
-        const angle = j*2.4 + elapsed*3;
-        flightPosition(mote,Math.max(0,progress-.28*age),destination,i,fan);
-        mote.addScaledVector(side,radius*Math.cos(angle)).addScaledVector(up,radius*Math.sin(angle));
-        positions.setXYZ(j,mote.x,mote.y,mote.z);
+      glow.color.setHex(0xffdf74);
+      glow.intensity=smooth(t,1.014,1.229)*(.31+smooth(age,.0,.08)*6)*(1-sky);
+      const top=screenY(2.415+.16*smooth(t,1.33,1.95)+.251*smooth(age,0,.16),height);
+      const floor=screenY(0,height);
+      const fade=smooth(age,.704,1.13);
+      effects(t,ratio,height,top,floor,sky,fade,color);
+      fly(t,height,ratio,top,tiers,landingPoints);
+      for(let i=0;i<4;i++){
+        const dest=landingPoints[i];
+        burst.hits[i](playing && dest ? (t-landAt(i,solo))*1.65 : -1,
+          ratio,TIER_LIGHTS[tiers[i]],dest?.x,dest?.y,solo ? .99:.36);
       }
-      positions.needsUpdate = true;
+    } else {
+      fly(-1,skinHeight,ratio,0,tiers,landingPoints);
+      key.position.set(1.5,7,5);
+      key.intensity=3.25;
+      rim.intensity=3.4;
+      ambient.intensity=1.52;
+      ambient.color.setHex(0xbad7f3);
+      ambient.groundColor.setHex(0x33415b);
+      aim(skinHeight,skinView,narrow ? 2.42 : 1.80);
     }
-
     const goldAge = state === "legendary" ? elapsed : -1;
     sparks.visible = motion && showingSkin && goldAge < 2.2;
     if (sparks.visible) {

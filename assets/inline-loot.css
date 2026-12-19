@@ -34,49 +34,14 @@
   background:radial-gradient(ellipse at 50% 47%,#98d9ff59,transparent 47%),
     conic-gradient(from 147deg at 50% -69%,transparent,#7dbdff10 10deg,transparent 13deg,#72fff810 30deg,transparent 52deg,#8dc4ff11 56deg,transparent 68deg);
 }
-:is([data-state="ready"],[data-state="opening"]) .stage-aperture::before {
-  content:""; position:absolute; inset:0;
-  background:radial-gradient(circle,#c6f5ff66 1px,transparent 1.5px) center/19px 19px;
-  mask-image:radial-gradient(ellipse,transparent 20%,#0007 49%,transparent 74%);
-}
-[data-state="ready"]:has(.crate-target:is(:hover,:focus-visible)) .stage-aperture {
-  box-shadow:inset 0 0 3rem #88efea21; filter:brightness(1.45);
-}
+/* The opening owns the entire camera frame. The static gradients remain
+   for the loading screen, text fallback and the gold turntable. */
+.vault[data-render="3d"]:is([data-state="ready"],[data-state="opening"]) :is(.stage-floor,.stage-aperture) { display:none; }
+[data-state="ready"]:has(.crate-target:is(:hover,:focus-visible)) #loot-canvas { filter:brightness(1.055); }
 .launch-light { opacity:0; z-index:2; background:radial-gradient(ellipse at 50% 43%,#e8f7ffe6,#8fddff6e 14%,transparent 44%); }
-[data-state="opening"] .launch-light {
+[data-render="fallback"][data-state="opening"] .launch-light {
   animation:discharge .85s ease-out calc(var(--loot-release) - .17s) both;
-  mix-blend-mode:screen;
 }
-[data-state="opening"] .launch-light::before {
-  content:""; position:absolute; inset:0;
-  background:radial-gradient(ellipse 52% 2.8% at 50% 49%,#fff,var(--rarity) 20%,transparent 99%),
-    radial-gradient(ellipse 28% 42% at 50% 49%,#fff,transparent 89%);
-}
-[data-state="opening"] .launch-light::after {
-  content:""; position:absolute; inset:-50%;
-  background:repeating-conic-gradient(from 6deg at 50% 50%,transparent 0deg 7deg,var(--rarity) 8deg,transparent 9deg 13deg,#fff7 15deg,transparent 17deg 27deg);
-  mask-image:radial-gradient(ellipse 40% 43% at center,#000b,transparent);
-  animation:scatter-rays 1.05s cubic-bezier(.15,.55,.3,1) var(--loot-release) both;
-}
-@keyframes scatter-rays { from { transform:scale(.24); opacity:0 } 16% {opacity:.78} to {transform:scale(1.7);opacity:0} }
-[data-state="opening"] .stage-floor::after {
-  content:""; position:absolute; inset:36% 26% 27%; border-radius:50%;
-  box-shadow:0 0 1.4rem var(--rarity),inset 0 0 .65rem var(--rarity);
-  border:2px solid #fff;
-  animation:floor-ripple .58s cubic-bezier(.16,.65,.3,1) var(--loot-release) both;
-}
-@keyframes floor-ripple { from {opacity:0;transform:scale(.2)} 14% {opacity:1} to {opacity:0;transform:scale(3.1)} }
-[data-state="opening"] .stage-aperture::after {
-  content:""; position:absolute; inset:0;
-  background:radial-gradient(ellipse at 50% 45%,#dcfaff9c,#56cbff47 21%,transparent 55%);
-  animation:charge-up var(--loot-release) ease-in both;
-}
-[data-state="opening"][data-rarity="legendary"] .stage-aperture::after {
-  background:radial-gradient(ellipse at 50% 45%,#fff5b4b8,#ffac3a63 26%,transparent 63%);
-}
-@keyframes charge-up { from,35% {opacity:0} 85% {opacity:.55} 98% {opacity:1} to {opacity:0} }
-[data-rarity="epic"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#fff5ffed,#d68dff82 16%,transparent 48%); }
-[data-rarity="legendary"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#fff5d2e6,#ffc76b6e 16%,transparent 48%); }
 @keyframes discharge { 0%{opacity:0} 16%{opacity:.14} 21%{opacity:.93} 35%{opacity:.54} 62%{opacity:.24} 100%{opacity:0} }
 .loot button { font:inherit; color:inherit; cursor:pointer; }
 .loot :focus-visible { outline:2px solid #9aebff; outline-offset:3px; }

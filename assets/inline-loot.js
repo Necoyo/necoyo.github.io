@@ -1,4 +1,4 @@
-import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=21";
+import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=23";
 import { playLootAudio, setLootAudio } from "./loot-sound.js?v=22";
 import { rewardPools } from "./loot-catalog.js";
 
@@ -73,7 +73,7 @@ function render(time) {
     return;
   }
   if (firstFrame) enableBox("3d");
-  if (!reduced.matches && (state === "ready" || state === "opening" ||
+  if (!reduced.matches && (state === "opening" ||
       (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
 }
 
@@ -130,7 +130,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=21").then(({createScene}) => {
+import("./loot-scene.js?v=23").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
