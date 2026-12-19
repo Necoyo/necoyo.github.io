@@ -1,3 +1,4 @@
+import { displayArt } from "./reward-display.js?v=24";
 import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=23";
 import { playLootAudio, setLootAudio } from "./loot-sound.js?v=22";
 import { rewardPools } from "./loot-catalog.js";
@@ -32,6 +33,7 @@ const byId = id => document.getElementById(id);
 const canvas = byId("loot-canvas");
 const vault = byId("vault");
 const drops = byId("drops");
+const rewardList = byId("reward-list");
 const openBox = byId("open-box");
 const feature = byId("loot-feature");
 const controls = byId("legendary-controls");
@@ -65,7 +67,7 @@ function render(time) {
   try {
     scene.render({
       state, elapsed, time:time/1000, turn,
-      legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, landingPoints
+      legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, settling:!!vault.dataset.revealing, landingPoints
     });
   } catch (error) {
     if (!firstFrame) throw error;
@@ -73,7 +75,7 @@ function render(time) {
     return;
   }
   if (firstFrame) enableBox("3d");
-  if (!reduced.matches && (state === "opening" ||
+  if (!reduced.matches && (state === "opening" || (state === "drops" && vault.dataset.revealing && elapsed<.65) ||
       (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
 }
 
@@ -98,7 +100,7 @@ new IntersectionObserver(([entry]) => {
   requestFrame();
 }).observe(vault);
 new ResizeObserver(() => {
-  if (state === "opening") measureLandings();
+  if (state === "opening" || state === "drops") measureLandings();
   drawOnce();
 }).observe(vault);
 reduced.addEventListener("change",requestFrame);
@@ -130,7 +132,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=23").then(({createScene}) => {
+import("./loot-scene.js?v=24").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -142,15 +144,11 @@ function buildDrop(item) {
   button.dataset.rarity = item.rarity;
   button.inert = true;
   const art = document.createElement("span");
-  art.className = "reward-art";
+  art.className = "projection reward-art";
   art.setAttribute("aria-hidden","true");
-  if (item.art) {
-    const image = new Image();
-    image.alt = "";
-    image.addEventListener("error",() => image.remove(),{once:true});
-    image.src = item.art;
-    art.append(image);
-  }
+  displayArt(art,item);
+  button.dataset.kind=item.kind;
+  if (item.name.length>15) button.dataset.long="true";
   const base = document.createElement("span");
   base.className = "pedestal";
   base.setAttribute("aria-hidden","true");
@@ -162,9 +160,29 @@ function buildDrop(item) {
   const tier = document.createElement("span");
   tier.className = "reward-tier";
   tier.textContent = rarityLabel[item.rarity];
+  label.className = "reward-label";
+  kind.prepend(tier);
   label.append(name,kind);
-  button.append(tier,art,base,label);
+  const glints = document.createElement("span");
+  glints.className = "glints";
+  glints.setAttribute("aria-hidden","true");
+  button.append(art,base,glints,label);
+  button.setAttribute("aria-label",`Inspect ${item.name}, ${rarityLabel[item.rarity]} ${item.kind}${item.hero ? " for "+item.hero : ""}`);
   button.addEventListener("click",() => showFeature(item,button));
+  return button;
+}
+
+function buildChoice(item,index) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.rarity = item.rarity;
+  const thumb = document.createElement("span");
+  thumb.className = "projection";
+  displayArt(thumb,item);
+  const title = document.createElement("span");
+  title.textContent = item.name;
+  button.append(thumb,title);
+  button.addEventListener("click",()=>showFeature(item,drops.children[index],false));
   return button;
 }
 
@@ -185,12 +203,24 @@ function showFeature(item,button,focus = true) {
   source.hidden = !item.url;
   if (item.url) source.href = item.url;
   const artwork = byId("feature-art");
-  artwork.hidden = !item.art;
-  artwork.onerror = () => {
-    artwork.hidden = true;
-    help.textContent = item.hero + " · Preview unavailable";
-  };
-  if (item.art) artwork.src = item.art;
+  const beam = artwork.parentElement;
+  beam.hidden = gold;
+  rewardList.hidden = gold;
+  if (!gold) {
+    if (!rewardList.children.length) rewardList.replaceChildren(...items.map(buildChoice));
+    Array.from(rewardList.children).forEach((choice,i)=>{
+      choice.setAttribute("aria-pressed",String(items[i]===item));
+    });
+    displayArt(artwork,item);
+    artwork.firstChild?.addEventListener("error",()=>{
+      if(activeDrop===button) help.textContent = item.hero + " · Preview unavailable";
+    },{once:true});
+    // Restart the sweep only for a newly selected reward.
+    for(const animation of beam.getAnimations({subtree:true})) {
+      animation.currentTime=0;
+      animation.play();
+    }
+  }
   const openedBox = boxNumber;
   if (gold) {
     turn = targetTurn = -.14;
@@ -220,7 +250,9 @@ function showFeature(item,button,focus = true) {
 
 function browseReward(step) {
   const index = (Array.from(drops.children).indexOf(activeDrop)+step+items.length)%items.length;
+  const focused = rewardList.contains(document.activeElement);
   showFeature(items[index],drops.children[index],false);
+  if (focused) rewardList.children[index].focus({preventScroll:true});
 }
 byId("prev-drop").addEventListener("click",() => browseReward(-1));
 byId("next-drop").addEventListener("click",() => browseReward(1));
@@ -238,6 +270,7 @@ backDrops.addEventListener("click",() => {
   drops.hidden = false;
   guide.textContent = "Select a reward to inspect it";
   setState("drops");
+  measureLandings();
   activeDrop?.focus({preventScroll:true});
 });
 
@@ -262,6 +295,7 @@ async function startOpening(event) {
   catch { /* Opening stays usable without audio. */ }
   boxNumber++;
   feature.hidden = true;
+  rewardList.replaceChildren();
   items = drawBox();
   const gotBeachhardt = items.includes(legendary);
   delete vault.dataset.revealing;

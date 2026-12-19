@@ -1,9 +1,9 @@
 import * as THREE from "./loot/three.module.min.js";
 import { createCrate } from "./loot-crate.js?v=23";
-import { impactAt, releaseAt, landAt } from "./loot-motion.js?v=23";
+import { impactAt, releaseAt, landAt, revealComplete } from "./loot-motion.js?v=23";
 import { makeBurst } from "./loot-burst.js?v=20";
-import { createEffects } from "./loot-effects.js?v=23";
-import { createFlight } from "./loot-flight.js?v=23";
+import { createEffects } from "./loot-effects.js?v=24";
+import { createFlight } from "./loot-flight.js?v=24";
 
 const TIER_LIGHTS = { common:0xcbd6e3,rare:0x50c5ff,epic:0xbf72ef,legendary:0xffb84f };
 const clamp = THREE.MathUtils.clamp;
@@ -164,16 +164,18 @@ export function createScene(canvas, vault) {
     camera.updateProjectionMatrix();
   }
 
-  function render({state,elapsed,turn,legendary,tiers,motion,landingPoints}) {
+  function render({state,elapsed,turn,legendary,tiers,motion,settling,landingPoints}) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
-    const t = playing ? Math.max(0,elapsed) : -1;
+    const lineup = state==="drops";
+    const t = lineup ? revealComplete(tiers.length,false)+(settling && motion ? elapsed : 1)
+      : playing ? Math.max(0,elapsed) : -1;
     const age = t-releaseAt;
     const narrow = ratio<1.33;
     const skinHeight = narrow ? Math.max(5.85,3.75/ratio) : 4.40;
     const shift = showingSkin && !narrow ? skinHeight*ratio*.17 : 0;
-    stage.visible = state==="ready" || playing;
+    stage.visible = state==="ready" || playing || lineup;
     if (stage.visible) {
       key.position.set(-6.3,6,3.8);
       key.intensity=4.1;
@@ -190,8 +192,8 @@ export function createScene(canvas, vault) {
       const pitch=.287-.214*(1-smooth(t,.085,.244))*(playing?1:0)-.994*tilt;
       const yaw=-.56-(playing ? .131:0)*(1-smooth(t,.03,.254));
       crateView.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw));
-      const height=playing ? Math.max(7.85-1.32*push-2.98*zoom,4.18/ratio-zoom*.48) : Math.max(5.31,4.33/ratio);
-      const target=playing ? 1.528+.88*dip+.099*push+.33*zoom+8.8*tilt : 1.26;
+      const height=playing || lineup ? Math.max(7.85-1.32*push-2.98*zoom,4.18/ratio-zoom*.48) : Math.max(5.31,4.33/ratio);
+      const target=playing || lineup ? 1.528+.88*dip+.099*push+.33*zoom+8.8*tilt : 1.26;
       aim(height,crateView,target);
       const color=legendary ? TIER_LIGHTS.legendary : tiers.includes("epic") ? TIER_LIGHTS.epic : TIER_LIGHTS.rare;
       crate.group.visible=shade.visible=contact.visible=age<.38;
@@ -207,11 +209,11 @@ export function createScene(canvas, vault) {
       const top=screenY(2.415+.16*smooth(t,1.33,1.95)+.251*smooth(age,0,.16),height);
       const floor=screenY(0,height);
       const fade=smooth(age,.704,1.13);
-      effects(t,ratio,height,top,floor,sky,fade,color);
+      effects(t,ratio,height,top,floor,sky,fade,color,solo,landingPoints[0]?.twoRows);
       fly(t,height,ratio,top,tiers,landingPoints);
       for(let i=0;i<4;i++){
         const dest=landingPoints[i];
-        burst.hits[i](playing && dest ? (t-landAt(i,solo))*1.65 : -1,
+        burst.hits[i]((playing || (lineup && motion && settling)) && dest ? (t-landAt(i,solo))*1.65 : -1,
           ratio,TIER_LIGHTS[tiers[i]],dest?.x,dest?.y,solo ? .99:.36);
       }
     } else {

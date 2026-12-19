@@ -5,11 +5,11 @@ import { impactAt, unlockAt, releaseAt } from "./loot-motion.js?v=23";
 export function createEffects(THREE,scene) {
   const values = {
     age:{value:0}, hit:{value:0}, charge:{value:0},
-    ratio:{value:1}, size:{value:1}, sky:{value:0}, fade:{value:0},
+    ratio:{value:1}, size:{value:1}, rows:{value:1}, solo:{value:0}, sky:{value:0}, fade:{value:0},
     topY:{value:0}, floorY:{value:0}, tint:{value:new THREE.Color()}
   };
   const shared=`
-    uniform float age,hit,charge,ratio,size,sky,fade,topY,floorY;
+    uniform float age,hit,charge,ratio,size,rows,solo,sky,fade,topY,floorY;
     uniform vec3 tint;
     varying vec2 uv0;
     float sq(float x) { return x*x; }
@@ -51,7 +51,16 @@ export function createEffects(THREE,scene) {
       studio+=shock*rays*bell((dist-.27-hit)/.154)*vec3(.276,.241,.179);
       vec3 col=mix(studio,upper,sky);
       vec3 dusk=mix(vec3(.062,.113,.192),vec3(.153,.274,.40),exp(-sq(p.x/1.1)-sq((p.y-.5)/.83)));
-      col=mix(col,dusk,fade);
+      // Tilt back down into the blue-lit exhibition floor.
+      float deck=1.-smoothstep(-.21,.02,p.y);
+      vec3 hall=mix(vec3(.708,.824,.938),vec3(.385,.481,.598),smoothstep(.0,.56,p.y));
+      hall=mix(hall,vec3(.227,.342,.557),deck*.94);
+      hall*=1.-.23*sq(uv0.x*1.7);
+      hall+=.06*bell((p.y+.06)/.13);
+      hall=mix(hall,vec3(.132,.216,.36),smoothstep(.18,.61,-p.y));
+      // When the stage wraps, the rear platforms stand on a second pool of light.
+      hall=mix(hall,vec3(.24,.336,.524),(rows-1.)*.89*bell((p.y-.081)/.128));
+      col=mix(col,mix(hall,dusk,solo),fade);
       gl_FragColor=vec4(col,1.);
     }
   `,-100);
@@ -183,7 +192,9 @@ export function createEffects(THREE,scene) {
   particles.renderOrder=6;
   particles.frustumCulled=false;
   scene.add(particles);
-  return function(t,aspect,height,top,floor,sky,fade,color) {
+  return function(t,aspect,height,top,floor,sky,fade,color,solo,twoRows) {
+    values.rows.value=twoRows ? 2 : 1;
+    values.solo.value=solo ? 1 : 0;
     values.age.value=t-releaseAt;
     values.hit.value=t-impactAt;
     values.charge.value=t-unlockAt;

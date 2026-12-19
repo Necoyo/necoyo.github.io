@@ -75,7 +75,7 @@ export function createFlight(THREE,camera) {
   const points=Array.from({length:steps+1},()=>new THREE.Vector2());
   const shades={common:0xd9f4ff,rare:0x47cfff,epic:0xdd63ff,legendary:0xffa524};
   return function(t,height,aspect,top,tiers,targets) {
-    rig.visible=t>=releaseAt && t<landAt(tiers.length-1,tiers.length===1);
+    rig.visible=t>=releaseAt && (tiers.length===4 || t<landAt(0,true));
     if (!rig.visible) return;
     rig.scale.setScalar(height);
     const solo=tiers.length===1;
@@ -84,7 +84,8 @@ export function createFlight(THREE,camera) {
       const dest=targets[i];
       const elapsed=t-launchAt(i);
       const end=landAt(i,solo)-releaseAt;
-      disc.visible=ribbon.visible=!!dest && elapsed>=0 && age<end;
+      disc.visible=!!dest && elapsed>=0 && (!solo || age<end);
+      ribbon.visible=disc.visible && age<end;
       if (!disc.visible) continue;
       const color=shades[tiers[i]];
       line.color.setHex(color);
@@ -114,6 +115,17 @@ export function createFlight(THREE,camera) {
       const finalSpin=.23+Math.PI*Math.round(((end-.066-.033*i)*(solo?11:15)+i*1.43)/Math.PI);
       disc.rotation.set(lerp(.258,lerp(spin,finalSpin,smooth(.74,1,falling)),smooth(.189,.344,age)),
         .46*Math.sin(spin*.89),.54*Math.sin(spin*.67+i)*(1-falling)*smooth(.21,.33,age));
+      if(age>=end) {
+        // The spinning token becomes the display base. Settle the rim on the
+        // floor and hold it steady when the stage stops rendering.
+        const dt=age-end;
+        const bounce=Math.sin(Math.min(dt/.156,1)*Math.PI);
+        disc.position.y+=size*.057*bounce;
+        disc.rotation.set(.218+.071*bounce,0,0);
+        disc.scale.y*=.67-.24*bounce;
+        lensMat.emissive.copy(line.color).multiplyScalar(1.42+1.25*bounce);
+        continue;
+      }
       const buf=ribbon.geometry.attributes.position;
       const liftLength=Math.min(Math.max(0,y-top),.066+Math.min(elapsed,.225)*5.7)*(1-smooth(.42,.754,age));
       const fallLength=smooth(.0,.64,falling)*.29;
