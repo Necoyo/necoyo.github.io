@@ -43,10 +43,19 @@
   box-shadow:inset 0 0 3rem #88efea21; filter:brightness(1.45);
 }
 .launch-light { opacity:0; z-index:2; background:radial-gradient(ellipse at 50% 43%,#e8f7ffe6,#8fddff6e 14%,transparent 44%); }
-[data-state="opening"] .launch-light { animation:discharge .4s linear calc(var(--loot-release) - .08s) both; }
+[data-state="opening"] .launch-light { animation:discharge .65s ease-out calc(var(--loot-release) - .13s) both; }
+[data-state="opening"] .stage-aperture::after {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 50% 45%,#dcfaff9c,#56cbff47 21%,transparent 55%);
+  animation:charge-up var(--loot-release) ease-in both;
+}
+[data-state="opening"][data-rarity="legendary"] .stage-aperture::after {
+  background:radial-gradient(ellipse at 50% 45%,#fff5b4b8,#ffac3a63 26%,transparent 63%);
+}
+@keyframes charge-up { from,35% {opacity:0} 85% {opacity:.55} 98% {opacity:1} to {opacity:0} }
 [data-rarity="epic"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#fff5ffed,#d68dff82 16%,transparent 48%); }
 [data-rarity="legendary"] .launch-light { background:radial-gradient(ellipse at 50% 43%,#fff5d2e6,#ffc76b6e 16%,transparent 48%); }
-@keyframes discharge { 0%{opacity:0} 19%{opacity:.16} 20%{opacity:.94} 32%{opacity:.36} 100%{opacity:0} }
+@keyframes discharge { 0%{opacity:0} 15%{opacity:.13} 20%{opacity:.88} 44%{opacity:.31} 100%{opacity:0} }
 .loot button { font:inherit; color:inherit; cursor:pointer; }
 .loot :focus-visible { outline:2px solid #9aebff; outline-offset:3px; }
 .crate-target {
@@ -82,6 +91,26 @@
 .vault:is([data-state="drops"],[data-state="inspect"]) :is(.stage-floor,.stage-aperture) { visibility:hidden; }
 [data-solo="true"] .drops { grid-template-columns:minmax(0,13rem); justify-content:center; }
 [data-solo="true"] .pedestal { width:min(8rem,100%); }
+[data-solo="true"] .drop {
+  display:flex; align-items:center; justify-content:center; padding:0; overflow:visible;
+  background:none; box-shadow:none; border:none;
+}
+[data-solo="true"] .drop > :not(.pedestal) { display:none; }
+[data-solo="true"] .drop .pedestal { top:22%; }
+[data-solo="true"] .drop[data-arrived] .pedestal::after {
+  inset:auto -110% .3rem; height:18rem; transform-origin:50% 100%;
+  clip-path:polygon(35% 100%,65% 100%,97% 0,3% 0);
+  background:linear-gradient(0deg,#fff6bc,transparent 90%),
+    repeating-conic-gradient(from -24deg at 50% 112%,#ffb0317d 0deg,transparent 5deg,#ffe7a9a8 9deg,transparent 13deg);
+  mask-image:linear-gradient(transparent,#000 70%); animation:gold-column .65s ease-out both;
+}
+[data-solo="true"] .drop[data-arrived]::before {
+  content:""; position:absolute; inset:-30% -180%; pointer-events:none;
+  background:radial-gradient(ellipse at 50% 64%,#fff6b8,#ffae38a6 18%,#ff7b0021 45%,transparent 68%);
+  animation:gold-wash .65s ease-out both;
+}
+@keyframes gold-column { from {opacity:0; transform:scale(.3,.02)} 40% {opacity:.97} to {opacity:.86;transform:scale(1.42,1.38)} }
+@keyframes gold-wash { from {opacity:0} 35% {opacity:.57} to {opacity:1} }
 .drop {
   position:relative; min-width:0; overflow:clip; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 5.5rem 2.15rem 1fr;
   align-content:start; justify-items:center; text-align:center; border-radius:.4rem;
@@ -123,13 +152,15 @@
 .drop small { font-size:.78rem; margin-top:.22rem; }
 .drop[data-arrived] .pedestal { animation:impact .27s cubic-bezier(.19,.7,.25,1) both; }
 .drop[data-arrived] .pedestal::after { animation:riser .36s ease-out both; }
-.drop[data-arrived] .reward-art { animation:materialize .28s .02s ease-out both; }
+.drop[data-arrived] .reward-art { animation:materialize .34s .045s cubic-bezier(.15,.72,.24,1) both; }
+.drop[data-rarity="legendary"][data-arrived] .reward-art { animation-duration:.46s; }
+.drop[data-rarity="legendary"][data-arrived] .pedestal { box-shadow:0 .2rem #17283e,0 .33rem #ab7a43,0 0 1.4rem #ffbc54; }
 [data-state="opening"] .drop[data-arrived] { animation:card-in .15s ease-out both; }
 @keyframes card-in { from { opacity:.2; } }
 .drop[data-arrived] > :last-child { animation:label-in .10s .04s ease-out both; }
 @keyframes impact { 0% { transform:scale(.62,1.3); filter:brightness(1.7); } 31% { transform:scale(1.08,.72); filter:brightness(1.26); } }
 @keyframes riser { 0% { opacity:0; transform:scaleY(.28); } 22% { opacity:.63; transform:scaleY(1.07); } 100% { opacity:0; } }
-@keyframes materialize { from { opacity:0; transform:translateY(.9rem) scale(.8); filter:brightness(1.8); } }
+@keyframes materialize { from { opacity:0; transform:translateY(1.6rem) scale(.6); filter:brightness(2); } 70% { transform:translateY(-.14rem) scale(1.025); } }
 @keyframes label-in { from { opacity:0; transform:translateY(.2rem); } }
 .loot-feature {
   position:relative; z-index:2; min-height:17.25rem; height:100%; display:grid;
@@ -232,5 +263,5 @@
   [data-state="legendary"] .legendary-controls { inset:6.25rem 0 0; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .vault *,.vault *::after,.vault::before { animation:none!important; transition:none!important; }
+  .vault *,.vault *::after,.vault *::before,.vault::before { animation:none!important; transition:none!important; }
 }

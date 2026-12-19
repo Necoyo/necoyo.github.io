@@ -1,10 +1,13 @@
-import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=14";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=18";
+import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=19";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=19";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
 const rarityLabel = {common:"Common",rare:"Rare",epic:"Epic",legendary:"Legendary"};
-const beachhardtOdds = "2% drop chance";
+// Separate, non-overlapping ranges on a single 10,000-ticket draw.
+const soloTickets = 500;
+const otherLegendaryTickets = 509;
+const beachhardtOdds = `${soloTickets/100}% drop chance`;
 
 function randomBelow(limit) {
   const capacity = 0x100000000;
@@ -16,12 +19,12 @@ function randomBelow(limit) {
 
 export function drawBox(roll = randomBelow) {
   const legendaryTicket = roll(10000);
-  if (legendaryTicket < 200) return [legendary];
+  if (legendaryTicket < soloTickets) return [legendary];
   const hasEpic = roll(10000) < 2193;
   const common = rewardPools.common.slice();
   const takeCommon = () => common.splice(roll(common.length),1)[0];
   const pick = tier => rewardPools[tier][roll(rewardPools[tier].length)];
-  const last = pick(legendaryTicket < 709 ? "legendary" : "rare");
+  const last = pick(legendaryTicket < soloTickets + otherLegendaryTickets ? "legendary" : "rare");
   return [takeCommon(),takeCommon(),hasEpic ? pick("epic") : takeCommon(),last];
 }
 
@@ -127,7 +130,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=16").then(({createScene}) => {
+import("./loot-scene.js?v=19").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -239,12 +242,13 @@ backDrops.addEventListener("click",() => {
 
 function measureLandings() {
   const bounds = vault.getBoundingClientRect();
+  const twoRows = drops.children.length === 4 && drops.children[0].offsetTop !== drops.children[2].offsetTop;
   landingPoints = Array.from(drops.children,button => {
     const base = button.querySelector(".pedestal").getBoundingClientRect();
     return {
       x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
       y:.5-(base.y + base.height/2 - bounds.y)/bounds.height,
-      width:base.width/bounds.width
+      width:base.width/bounds.width, twoRows
     };
   });
 }
@@ -274,7 +278,6 @@ function startOpening() {
   setState("opening");
   measureLandings();
 
-  const currentBox = boxNumber;
   const resultsDelay = instant ? 0 : revealComplete(items.length,gotBeachhardt)*1000;
 
   buttons.forEach((button,index) => {
@@ -284,21 +287,18 @@ function startOpening() {
   });
 
   setTimeout(() => {
-    buttons.forEach(button => { button.inert = false; });
     nextBox.hidden = false;
-    nextBox.disabled = gotBeachhardt;
+    nextBox.disabled = false;
+    if (gotBeachhardt) {
+      showFeature(legendary,buttons[0]);
+      return;
+    }
+    buttons.forEach(button => { button.inert = false; });
     guide.textContent = "Select a reward to inspect it";
     announcement.textContent = items.map(item => rarityLabel[item.rarity] + " " + item.name).join(", ");
     setState("drops");
-    if (!gotBeachhardt && [document.body,openBox,nextBox].includes(document.activeElement)) {
+    if ([document.body,openBox,nextBox].includes(document.activeElement)) {
       nextBox.focus({preventScroll:true});
-    }
-    if (gotBeachhardt) {
-      setTimeout(() => {
-        if (boxNumber !== currentBox) return;
-        if (state === "drops") showFeature(legendary,buttons[0]);
-        nextBox.disabled = false;
-      },instant ? 0 : 230);
     }
   },resultsDelay);
 }

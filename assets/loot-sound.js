@@ -1,4 +1,4 @@
-import { beachhardtOpening, landAt, releaseAt } from "./loot-motion.js?v=14";
+import { beachhardtOpening, landAt, releaseAt } from "./loot-motion.js?v=19";
 
 // Short mechanical and musical cues, scheduled against the animation markers.
 const rank = { common:0, rare:1, epic:2, legendary:3 };
@@ -8,9 +8,9 @@ let enabled = true;
 
 // Kenney CC0 stereo mix. Each segment has a silent boundary for clean playback.
 // Offsets and durations in seconds. The solo opening has a longer flight.
-const opening = [.05,2.15];
-const soloOpening = [2.30,3.75];
-const fanfares = { rare:[6.20,1.70], epic:[8.10,1.70], legendary:[10,1.70] };
+const opening = [.05,3.40];
+const soloOpening = [3.60,4.85];
+const fanfares = { rare:[8.60,1.70], epic:[10.50,1.70], legendary:[12.40,1.70] };
 let samples, loading;
 
 async function prepareSamples() {
@@ -19,12 +19,12 @@ async function prepareSamples() {
   if (!Decoder && !audio) return;
   loading = true;
   try {
-    const url = new URL("./loot/crate-cc0-v1.mp3",import.meta.url);
+    const url = new URL("./loot/crate-cc0-v2.mp3",import.meta.url);
     const response = await fetch(url,{signal:AbortSignal.timeout?.(10000)});
     if (!response.ok) return;
     const decoder = Decoder ? new Decoder(2,1,44100) : audio;
     const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
-    if (decoded.duration >= 11.7) samples = decoded;
+    if (decoded.duration >= 14.1) samples = decoded;
   } catch {
     // Use the procedural mix for this opening. Retry on a subsequent play.
   } finally {
@@ -228,7 +228,7 @@ export function playLootAudio(tiers,instant) {
   }
 
   // Each disc gets a short physical tap. Resolve the whole box once, so that
-  // an Epic and a Legendary arriving 85 ms apart never play competing fanfares.
+  // an Epic and a Legendary arriving 170 ms apart never play competing fanfares.
   if (!instant) tiers.forEach((tier,index) => {
     const at = landAt(index,solo);
     const pan = solo ? 0 : [-.6,-.2,.2,.6][index];
