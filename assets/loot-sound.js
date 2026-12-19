@@ -1,19 +1,19 @@
 import { releaseAt } from "./loot-motion.js?v=21";
 
-let audio, output, current, recording, loading;
+let audio, output, current, soundBuffer, loading;
 let volume = .45;
 let enabled = true;
 
-function prepareRecording() {
-  if (recording || loading) return loading;
+function prepareSound() {
+  if (soundBuffer || loading) return loading;
   const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Decoder && !audio) return;
-  loading = fetch(new URL("./loot/opening-take.mp3",import.meta.url), {
+  loading = fetch(new URL("./loot/opening-take.mp3?v=22",import.meta.url), {
     signal:window.AbortSignal?.timeout?.(10000)
   }).then(async response => {
     if (!response.ok) return;
     const decoder = audio || new Decoder(2,1,48000);
-    recording = await decoder.decodeAudioData(await response.arrayBuffer());
+    soundBuffer = await decoder.decodeAudioData(await response.arrayBuffer());
   }).catch(() => {
     // Stay silent on failure. The next opening can retry.
   }).finally(() => { loading = undefined; });
@@ -23,7 +23,7 @@ function prepareRecording() {
 export function setLootAudio(on,level = volume) {
   volume = Math.max(0,Math.min(1,level));
   enabled = on;
-  if (enabled && volume) prepareRecording();
+  if (enabled && volume) prepareSound();
   if (output) output.gain.setTargetAtTime(on ? volume : 0,audio.currentTime,.012);
 }
 
@@ -43,14 +43,14 @@ export async function playLootAudio(instant) {
     output.gain.value = volume;
     output.connect(audio.destination);
   }
-  // Resume inside the click. Never play a delayed recording over a later reveal.
-  const ready = Promise.all([audio.resume(),prepareRecording()]);
+  // Resume inside the click. Never play a delayed sound over a later reveal.
+  const ready = Promise.all([audio.resume(),prepareSound()]);
   await Promise.race([ready,new Promise(resolve => setTimeout(resolve,300))]);
-  if (!recording || !enabled || !volume || audio.state !== "running") return;
+  if (!soundBuffer || !enabled || !volume || audio.state !== "running") return;
 
   const source = audio.createBufferSource();
   const gain = audio.createGain();
-  source.buffer = recording;
+  source.buffer = soundBuffer;
   source.connect(gain).connect(output);
   source.onended = () => {
     source.disconnect();
