@@ -104,6 +104,8 @@ export function createScene(canvas, vault) {
   sparks.frustumCulled = false;
   scene.add(sparks);
 
+  const models = new Map();
+  const pitView = new THREE.Vector3(.045,.15,1).normalize();
   const turntable = new THREE.Group();
   const plinth = new THREE.Group();
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.04,1.21,.2,48),new THREE.MeshStandardMaterial({
@@ -164,8 +166,11 @@ export function createScene(canvas, vault) {
     camera.updateProjectionMatrix();
   }
 
-  function render({state,elapsed,turn,magnification=1,focusY=3.65,legendary,tiers,motion,settling,landingPoints}) {
-    const showingSkin = state === "legendary" && turntable.children.length > 0;
+  function render({state,time,elapsed,turn,model,magnification=1,focusY=3.65,legendary,tiers,motion,settling,landingPoints}) {
+    const current = state === "legendary" && models.get(model);
+    const showingSkin = !!current;
+    const pit = showingSkin && model === "ballpit";
+    let moving = false;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
     const lineup = state==="drops";
@@ -173,7 +178,8 @@ export function createScene(canvas, vault) {
       : playing ? Math.max(0,elapsed) : -1;
     const age = t-releaseAt;
     const narrow = lastWidth < 640;
-    const skinHeight = narrow ? Math.max(5.85,3.75/ratio) : 4.40;
+    const skinHeight = pit ? (narrow ? Math.max(6.48,4.35/ratio) : Math.max(4.76,6.85/ratio))
+      : narrow ? Math.max(5.85,3.75/ratio) : 4.40;
     const shift = showingSkin && !narrow ? skinHeight*ratio*.17 : 0;
     stage.visible = state==="ready" || playing || lineup;
     if (stage.visible) {
@@ -227,9 +233,9 @@ export function createScene(canvas, vault) {
       // Zoom the camera about the model, keeping the offset turntable
       // in place on wide screens. The focus height is in scene units.
       const scale = showingSkin ? magnification : 1;
-      const center = narrow ? 2.42 : 1.80;
+      const center = pit ? (narrow ? 2.45 : 1.85) : narrow ? 2.42 : 1.80;
       const weight = 1 - 1/scale;
-      aim(skinHeight/scale,skinView,center + (focusY-center)*weight);
+      aim(skinHeight/scale,pit ? pitView : skinView,center + (focusY-center)*weight);
       camera.position.addScaledVector(side,shift*weight);
     }
     const goldAge = state === "legendary" ? elapsed : -1;
@@ -248,17 +254,28 @@ export function createScene(canvas, vault) {
 
     turntable.visible = plinth.visible = showingSkin;
     if (showingSkin) {
+      for (const asset of models.values()) asset.model.visible = asset === current;
       const t = motion ? clamp(goldAge/.6,0,1) : 1;
       turntable.position.copy(side).multiplyScalar(shift);
       turntable.position.y = .185 + (t-1)*.52;
       turntable.rotation.y = turn + (1-t)*1.15;
       turntable.scale.setScalar(.85 + t*.15);
+      if (pit) {
+        key.position.set(-2,6,6);
+        key.intensity=2.69;
+        ambient.intensity=1.48;
+        rim.intensity=2.85;
+        moving=current.update(time,turntable.rotation.y,motion);
+      }
+      gold.material.emissiveIntensity=pit ? .27 : 1.6;
+      stageRing.visible=!pit;
+      plinth.scale.set(pit?1.975:1.14,1,pit?1.975:1.14);
       plinth.position.copy(side).multiplyScalar(shift);
       spotlight.position.copy(plinth.position).add(new THREE.Vector3(0,1.1,2.4));
-      spotlight.intensity = 34 - 13*t;
+      spotlight.intensity = pit ? 9-4*t : 34 - 13*t;
       stageRim.target.position.copy(plinth.position);
       stageRim.position.copy(plinth.position).add(new THREE.Vector3(-3.2,4.6,-2.8));
-      stageRim.intensity = 3.35;
+      stageRim.intensity = pit ? 2.4 : 3.35;
       stageRing.scale.setScalar(motion ? .88+.12*t : 1);
       stageRing.material.opacity = .46+.29*(1-t);
     } else {
@@ -266,16 +283,25 @@ export function createScene(canvas, vault) {
       stageRim.intensity = 0;
     }
     renderer.render(scene,camera);
+    return moving;
   }
   return {
     render,
-    hasKnight: () => turntable.children.length > 0,
-    async prepareKnight() {
-      if (!turntable.children.length) {
+    hasModel: id => models.has(id),
+    resetModel: id => models.get(id)?.reset?.(),
+    async prepareModel(id) {
+      if (models.has(id)) return;
+      let asset;
+      if (id === "ballpit") {
+        const {createBallpit} = await import("./ballpit.js?v=26");
+        asset = createBallpit(THREE);
+      } else {
         const {loadBeachhardt} = await import("./loot/weave/load-beachhardt.js");
-        const model = await loadBeachhardt(THREE);
-        if (!turntable.children.length) turntable.add(model);
+        asset = {model:await loadBeachhardt(THREE)};
       }
+      asset.model.visible = false;
+      models.set(id,asset);
+      turntable.add(asset.model);
     }
   };
 }

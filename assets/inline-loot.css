@@ -329,6 +329,7 @@
 @container (max-width: 13.5rem) {
   [data-state="legendary"] #feature-type { font-size:.65rem; letter-spacing:.045em; }
 }
+[data-model="ballpit"] #feature-name { white-space:normal; text-wrap:balance; line-height:.97; }
 [data-state="legendary"] #feature-type { color:#ffd476; }
 [data-state="legendary"] #feature-help { white-space:pre-line; line-height:1.35; }
 .legendary-controls { position:absolute; inset:0; user-select:none; }
@@ -416,6 +417,7 @@
 @container loot-stage (max-width:39.9rem) {
   [data-state="legendary"] .feature-copy { width:100%; text-align:center; }
   [data-state="legendary"] #feature-name { font-size:2.1rem; }
+  [data-model="ballpit"] #feature-name { font-size:clamp(1.45rem,9cqi,2rem); }
   #model-drag { inset:6.25rem 5% 3.75rem; }
   .turntable { bottom:.65rem; left:50%; transform:translateX(-50%); }
   [data-zoomed] .loot-feature { background:linear-gradient(#0d1627c9 0%,#0d162785 6rem,transparent 9rem); }
