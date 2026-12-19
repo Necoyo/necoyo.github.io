@@ -7,8 +7,8 @@
   <meta name="description" content="Find your strongest heroes, see which ones suit your map and test your mouse sensitivity with Necoyo’s Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
   <link rel="stylesheet" href="/assets/tools.css?v=library-2">
-  <link rel="stylesheet" href="/assets/inline-loot.css?v=15">
-  <script type="module" src="/assets/inline-loot.js?v=15"></script>
+  <link rel="stylesheet" href="/assets/inline-loot.css?v=16">
+  <script type="module" src="/assets/inline-loot.js?v=16"></script>
 <link rel="stylesheet" href="/hero-coach/assets/tool-nav.css?v=1">
 <script src="/hero-coach/assets/tool-nav.js?v=2"></script>
   <link rel="stylesheet" href="/assets/quick-maps.css?v=1">
@@ -132,7 +132,7 @@
     <section id="loot" class="loot wrap" aria-labelledby="loot-title">
       <div class="loot-heading">
         <h2 id="loot-title"><svg aria-hidden="true"><use href="#crate"/></svg>Loot box</h2>
-        <p>Try a fan-made loot box. Rewards are just for fun and stay on this page.</p>
+        <p>Open a fan-made box for fun. Rewards stay on this page.</p>
         <span id="loot-guide" role="status">Loading loot box…</span>
       </div>
       <div id="vault" class="vault" data-state="ready" data-render="loading" aria-busy="true">
@@ -159,17 +159,24 @@
               <button type="button" data-turn="1" aria-label="Rotate right">↷</button>
             </div>
           </div>
-          <button type="button" id="back-drops">Back to drops</button>
+          <div class="reward-nav" id="reward-nav">
+            <button type="button" id="back-drops">All rewards</button>
+            <button type="button" id="prev-drop" aria-label="Previous reward">←</button>
+            <span id="reward-position"></span>
+            <button type="button" id="next-drop" aria-label="Next reward">→</button>
+          </div>
         </section>
       </div>
       <div class="loot-footer">
         <details class="loot-notes"><summary>Drop chances &amp; credits</summary>
         <p>Beachhardt has a 2% chance per box and appears on his own. The other boxes reveal four drops with one guaranteed Rare or Legendary slot and a 21.93% Epic chance. The overall Legendary chance is 7.09%, including Beachhardt.</p>
         <p>This fan box uses a selection from <a href="https://overhub.gg/loot-pools/standard">Overhub’s Standard Loot Pool</a>. Overwatch cosmetic artwork is by Blizzard Entertainment.</p>
-        <p>Opening audio is from <a href="https://www.youtube.com/watch?v=HK6ZKXwzoAE">Overwatch gameplay footage by Master Ian Gamer</a>.</p>
       </details>
         <div class="loot-actions">
-          <label><input id="loot-audio" type="checkbox" checked> Sound</label>
+          <div class="loot-volume">
+            <label><input id="loot-audio" type="checkbox" checked> Sound</label>
+            <input id="loot-volume" type="range" min="0" max="100" step="1" value="45" aria-label="Loot box volume">
+          </div>
           <button id="next-loot" type="button" hidden>Open next box</button>
         </div>
       </div>

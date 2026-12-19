@@ -21,10 +21,10 @@ export function createScene(canvas, vault) {
   const up = new THREE.Vector3();
   const mark = new THREE.Vector3();
   scene.add(new THREE.HemisphereLight(0xbad7f3,0x33415b,1.52));
-  const key = new THREE.DirectionalLight(0xfff2e7,3.35);
+  const key = new THREE.DirectionalLight(0xffedd7,3.25);
   key.position.set(1.5,7,5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9ebeff,2.1);
+  const rim = new THREE.DirectionalLight(0x74d9ff,3.4);
   rim.position.set(-5,4,-2);
   scene.add(rim);
 
@@ -55,17 +55,42 @@ export function createScene(canvas, vault) {
   glow.position.set(0,2.9,1);
   scene.add(glow);
 
+  // A single textured plane keeps the illuminated markings on the floor as the camera moves.
+  const pad = document.createElement("canvas");
+  pad.width = pad.height = 768;
+  const lines = pad.getContext("2d");
+  lines.translate(384,384);
+  lines.strokeStyle = lines.shadowColor = "#fff";
+  lines.shadowBlur = 12;
+  for (const [radius,thickness,dash,alpha] of [
+    [265,2,[],.35], [290,5,[222,81.7],.95], [310,11,[2,14.23],.52], [335,2,[],.34]
+  ]) {
+    lines.globalAlpha = alpha;
+    lines.lineWidth = thickness;
+    lines.setLineDash(dash);
+    lines.beginPath();
+    lines.arc(0,0,radius,0,Math.PI*2);
+    lines.stroke();
+  }
+  const platform = new THREE.Mesh(new THREE.PlaneGeometry(5.5,5.5),new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(pad),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+  }));
+  platform.rotation.x = -Math.PI/2;
+  platform.position.y = .012;
+  scene.add(platform);
+
   const gradient = document.createElement("canvas");
   gradient.width = gradient.height = 96;
   const ctx = gradient.getContext("2d");
   const fade = ctx.createRadialGradient(48,48,1,48,48,47);
-  fade.addColorStop(0,"#12162aed");
-  fade.addColorStop(.52,"#12162aa3");
-  fade.addColorStop(1,"#12162a00");
+  fade.addColorStop(0,"#fff");
+  fade.addColorStop(.42,"#ffffffa6");
+  fade.addColorStop(1,"#ffffff00");
   ctx.fillStyle = fade;
   ctx.fillRect(0,0,96,96);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(4.05,3.45),new THREE.MeshBasicMaterial({
-    map:new THREE.CanvasTexture(gradient),transparent:true,depthWrite:false
+  const falloffMap = new THREE.CanvasTexture(gradient);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(4.6,4.2),new THREE.MeshBasicMaterial({
+    map:falloffMap,color:0x030916,transparent:true,depthWrite:false
   }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.x = -.12;
@@ -100,8 +125,11 @@ export function createScene(canvas, vault) {
     const trail = new THREE.Mesh(trailGeometry,new THREE.MeshBasicMaterial({
       color:0x99ccff,transparent:true,opacity:.55,depthWrite:false,blending:THREE.AdditiveBlending
     }));
-    scene.add(disc,trail);
-    return {disc,material,trail};
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:falloffMap,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false
+    }));
+    scene.add(disc,trail,halo);
+    return {disc,material,trail,halo};
   });
 
   const sparksCount = 74;
@@ -220,7 +248,14 @@ export function createScene(canvas, vault) {
     if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
     const charge = playing ? ease(clamp((sceneAge-.12)/(releaseAt-.12),0,1)) : 0;
     const blast = playing && burstAge >= 0 ? Math.exp(-burstAge*9) : 0;
-    glow.color.setHex(goldenBurst ? TIER_LIGHTS.legendary : TIER_LIGHTS.rare);
+    const highlight = legendary ? TIER_LIGHTS.legendary : tiers.includes("epic") ? TIER_LIGHTS.epic : TIER_LIGHTS.rare;
+    glow.color.setHex(burstAge >= 0 ? highlight : TIER_LIGHTS.rare);
+    platform.visible = crate.group.visible;
+    if (platform.visible) {
+      platform.material.color.setHex(0x62eade).lerp(glow.color,charge);
+      platform.material.opacity = (.67 + (motion ? .07*Math.sin(time*2) : 0) + .25*charge)*(1-retreat);
+      platform.scale.setScalar(1-.12*charge+.2*blast);
+    }
     glow.intensity = (solo ? 98 : 83) * blast + 10 * charge * (1-retreat) * (1-blast);
     pulse.visible = playing && burstAge >= 0 && burstAge < .35;
     if (pulse.visible) {
@@ -229,11 +264,11 @@ export function createScene(canvas, vault) {
       pulse.material.color.copy(glow.color);
     }
     eruption.render(playing ? burstAge*1.5 : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
-    for (const [i,{disc,material,trail}] of discs.entries()) {
+    for (const [i,{disc,material,trail,halo}] of discs.entries()) {
       const airborne = sceneAge-launchAt(i);
       const progress = airborne/(landAt(i)-launchAt(i));
       const destination = landingPoints[i];
-      disc.visible = trail.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
+      disc.visible = trail.visible = halo.visible = playing && Boolean(destination) && progress >= 0 && progress < 1;
       if (!disc.visible) continue;
       const fan = i-(tiers.length-1)/2;
       flightPosition(disc.position,progress,destination,i,fan);
@@ -258,6 +293,10 @@ export function createScene(canvas, vault) {
       trail.material.color.setHex(TIER_LIGHTS[tiers[i]]);
       material.color.setHex(TIER_LIGHTS[tiers[i]]);
       material.emissive.copy(material.color);
+      halo.position.copy(disc.position);
+      halo.scale.setScalar(scale*1.28);
+      halo.material.color.copy(material.color);
+      halo.material.opacity = .48 + .32*(1-level);
     }
 
     const goldAge = state === "legendary" ? elapsed : -1;

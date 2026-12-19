@@ -1,5 +1,5 @@
 import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=14";
-import { playLootAudio, prepareLootAudio, setLootAudio } from "./loot-sound.js?v=14";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=16";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -52,7 +52,6 @@ let legendaryModelReady;
 let activeDrop;
 let boxNumber = 0;
 let landingPoints = [];
-let preparing = false;
 
 function render(time) {
   frame = 0;
@@ -100,11 +99,20 @@ new ResizeObserver(() => {
   drawOnce();
 }).observe(vault);
 reduced.addEventListener("change",requestFrame);
-if (sound.checked) prepareLootAudio();
+const volume = byId("loot-volume");
+function updateAudio() {
+  setLootAudio(sound.checked,Number(volume.value)/100);
+  volume.setAttribute("aria-valuetext",volume.value + "%");
+}
 sound.addEventListener("change",() => {
-  setLootAudio(sound.checked);
-  if (sound.checked) prepareLootAudio();
+  if (sound.checked && !Number(volume.value)) volume.value = volume.defaultValue;
+  updateAudio();
 });
+volume.addEventListener("input",() => {
+  sound.checked = Number(volume.value) > 0;
+  updateAudio();
+});
+updateAudio();
 
 function enableBox(mode) {
   vault.dataset.render = mode;
@@ -119,7 +127,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=14").then(({createScene}) => {
+import("./loot-scene.js?v=16").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -130,15 +138,15 @@ function buildDrop(item) {
   button.type = "button";
   button.dataset.rarity = item.rarity;
   button.inert = true;
-  const art = item.art ? new Image() : document.createElement("span");
+  const art = document.createElement("span");
+  art.className = "reward-art";
+  art.setAttribute("aria-hidden","true");
   if (item.art) {
-    art.src = item.art;
-    art.alt = "";
-    art.addEventListener("error",() => { art.style.visibility = "hidden"; },{once:true});
-  } else {
-    art.className = "legend-mark";
-    art.textContent = "◆";
-    art.setAttribute("aria-hidden","true");
+    const image = new Image();
+    image.alt = "";
+    image.addEventListener("error",() => image.remove(),{once:true});
+    image.src = item.art;
+    art.append(image);
   }
   const base = document.createElement("span");
   base.className = "pedestal";
@@ -147,17 +155,24 @@ function buildDrop(item) {
   const name = document.createElement("strong");
   name.textContent = item.name;
   const kind = document.createElement("small");
-  kind.textContent = rarityLabel[item.rarity] + " · " + item.kind;
+  kind.textContent = item.kind;
+  const tier = document.createElement("span");
+  tier.className = "reward-tier";
+  tier.textContent = rarityLabel[item.rarity];
   label.append(name,kind);
-  button.append(art,base,label);
+  button.append(tier,art,base,label);
   button.addEventListener("click",() => showFeature(item,button));
   return button;
 }
 
-function showFeature(item,button) {
+function showFeature(item,button,focus = true) {
   const gold = item === legendary;
   activeDrop = button;
-  guide.textContent = gold ? "Legendary reward" : "Inspecting reward";
+  feature.dataset.rarity = item.rarity;
+  byId("reward-nav").hidden = gold;
+  byId("reward-position").textContent = (items.indexOf(item)+1) + " / " + items.length;
+  guide.textContent = gold ? "Legendary reward" : "Use the arrows to browse rewards";
+  announcement.textContent = rarityLabel[item.rarity] + " " + item.name;
   byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
   featureName.textContent = item.name;
   const help = byId("feature-help");
@@ -167,6 +182,10 @@ function showFeature(item,button) {
   if (item.url) source.href = item.url;
   const artwork = byId("feature-art");
   artwork.hidden = !item.art;
+  artwork.onerror = () => {
+    artwork.hidden = true;
+    help.textContent = item.hero + " · Preview unavailable";
+  };
   if (item.art) artwork.src = item.art;
   const openedBox = boxNumber;
   if (gold) {
@@ -191,10 +210,24 @@ function showFeature(item,button) {
   } else controls.hidden = true;
   drops.hidden = true;
   feature.hidden = false;
-  backDrops.hidden = gold;
   setState(gold ? "legendary" : "inspect");
-  (gold ? featureName : backDrops).focus({preventScroll:true});
+  if (focus) (gold ? featureName : backDrops).focus({preventScroll:true});
 }
+
+function browseReward(step) {
+  const index = (Array.from(drops.children).indexOf(activeDrop)+step+items.length)%items.length;
+  showFeature(items[index],drops.children[index],false);
+}
+byId("prev-drop").addEventListener("click",() => browseReward(-1));
+byId("next-drop").addEventListener("click",() => browseReward(1));
+feature.addEventListener("keydown",event => {
+  if (state !== "inspect" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "Escape") backDrops.click();
+  else if (event.key === "ArrowRight") browseReward(1);
+  else if (event.key === "ArrowLeft") browseReward(-1);
+  else return;
+  event.preventDefault();
+});
 
 backDrops.addEventListener("click",() => {
   feature.hidden = true;
@@ -207,7 +240,7 @@ backDrops.addEventListener("click",() => {
 function measureLandings() {
   const bounds = vault.getBoundingClientRect();
   landingPoints = Array.from(drops.children,button => {
-    const base = button.children[1].getBoundingClientRect();
+    const base = button.querySelector(".pedestal").getBoundingClientRect();
     return {
       x:(base.x + base.width/2 - bounds.x)/bounds.width-.5,
       y:.5-(base.y + base.height/2 - bounds.y)/bounds.height,
@@ -216,15 +249,15 @@ function measureLandings() {
   });
 }
 
-async function startOpening() {
-  if (preparing || state === "opening") return;
+function startOpening() {
+  if (state === "opening") return;
   boxNumber++;
   feature.hidden = true;
   nextBox.disabled = true;
   items = drawBox();
   const gotBeachhardt = items.includes(legendary);
   const gotGold = items.some(item => item.rarity === "legendary");
-  vault.dataset.gold = String(gotGold);
+  vault.dataset.rarity = gotGold ? "legendary" : items.some(item => item.rarity === "epic") ? "epic" : "rare";
   vault.dataset.solo = String(gotBeachhardt);
   vault.style.setProperty("--loot-release",`${gotBeachhardt ? beachhardtOpening.release : releaseAt}s`);
   const buttons = items.map(buildDrop);
@@ -234,25 +267,15 @@ async function startOpening() {
   guide.textContent = "Opening…";
   announcement.textContent = "Opening loot box.";
   const instant = reduced.matches;
-  let playingFullAudio = false;
   if (sound.checked) {
-    preparing = true;
-    try {
-      const playback = playLootAudio(items.map(item => item.rarity),instant);
-      if (gotBeachhardt) playingFullAudio = await playback;
-    } catch { /* Opening stays usable without audio. */ }
-    finally { preparing = false; }
+    try { playLootAudio(items.map(item => item.rarity),instant); }
+    catch { /* Opening stays usable without audio. */ }
   }
   setState("opening");
   measureLandings();
 
   const currentBox = boxNumber;
   const resultsDelay = instant ? 0 : revealComplete(items.length,gotBeachhardt)*1000;
-  if (playingFullAudio) {
-    setTimeout(() => {
-      if (boxNumber === currentBox) nextBox.disabled = false;
-    },(beachhardtOpening.audioDuration+.03)*1000);
-  }
 
   buttons.forEach((button,index) => {
     const arrive = () => { button.dataset.arrived = "true"; };
@@ -274,7 +297,7 @@ async function startOpening() {
       setTimeout(() => {
         if (boxNumber !== currentBox) return;
         if (state === "drops") showFeature(legendary,buttons[0]);
-        if (!playingFullAudio) nextBox.disabled = false;
+        nextBox.disabled = false;
       },instant ? 0 : 230);
     }
   },resultsDelay);

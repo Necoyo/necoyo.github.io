@@ -1,101 +1,115 @@
 import { beachhardtOpening, landAt, releaseAt } from "./loot-motion.js?v=14";
 
-// Slices of the trimmed gameplay recording, in seconds.
-const clips = {
-  charge:[0,.68], burst:[.8,.74],
-  common:[1.66,.19], rare:[1.95,.24], epic:[2.29,.31], legendary:[2.70,.52]
-};
-const normal = {file:"overwatch-opening.mp3"};
-const full = {file:"overwatch-legendary-opening.mp3"};
-const volume = .65;
-let audio;
-let output;
-let currentMix;
+// All cues use the same clock as the reveal. No recording downloads or hard cuts.
+const pitches = { common:293.66, rare:440, epic:587.33, legendary:880 };
+let audio, output, noise, currentMix;
+let volume = .45;
+let enabled = true;
 
-function loadRecording(track) {
-  if (!track.loading) {
-    track.loading = (async () => {
-      const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-      if (!Decoder && !audio) return;
-      const response = await fetch(new URL(`./loot/${track.file}`,import.meta.url),{signal:AbortSignal.timeout?.(6000)});
-      if (!response.ok) return;
-      const decoder = Decoder ? new Decoder(2,1,48000) : audio;
-      track.buffer = await decoder.decodeAudioData(await response.arrayBuffer());
-      return track.buffer;
-    })().catch(() => undefined).then(result => {
-      if (!result) track.loading = undefined;
-      return result;
-    });
-  }
-  return track.loading;
+export function setLootAudio(on,level = volume) {
+  volume = Math.max(0,Math.min(1,level));
+  enabled = on;
+  if (output) output.gain.setTargetAtTime(on ? volume : 0,audio.currentTime,.012);
 }
 
-export function prepareLootAudio() {
-  loadRecording(normal);
-  loadRecording(full);
-}
-
-export function setLootAudio(enabled) {
-  if (output) output.gain.setTargetAtTime(enabled ? volume : 0,audio.currentTime,.018);
+function initAudio() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  audio = new AudioContext();
+  output = audio.createGain();
+  output.gain.value = enabled ? volume : 0;
+  output.connect(audio.destination);
+  noise = audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
+  const samples = noise.getChannelData(0);
+  for (let i=0;i<samples.length;i++) samples[i] = Math.random()*2-1;
 }
 
 export function playLootAudio(tiers,instant) {
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return;
-  if (!audio) {
-    audio = new AudioContext();
-    output = audio.createGain();
-    output.gain.value = volume;
-    output.connect(audio.destination);
-  }
-  setLootAudio(true);
+  if (!enabled || !volume) return;
+  if (!audio) initAudio();
+  if (!audio) return;
   audio.resume().catch(() => {});
   const now = audio.currentTime;
-  currentMix?.gain.setTargetAtTime(0,now,.018);
-  const mix = audio.createGain();
-  mix.connect(output);
-  currentMix = mix;
+  const start = now+.012;
+  if (currentMix) {
+    currentMix.bus.gain.setTargetAtTime(0,now,.008);
+    for (const source of currentMix.sources) source.stop(now+.05);
+  }
+  const bus = audio.createGain();
+  bus.connect(output);
+  const sources = new Set();
+  currentMix = {bus,sources};
+
+  function voice(source,node,offset,length,peak,attack) {
+    const at = start+offset;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.linearRampToValueAtTime(peak,at+attack);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+length);
+    gain.gain.linearRampToValueAtTime(0,at+length+.005);
+    node.connect(gain).connect(bus);
+    sources.add(source);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+      sources.delete(source);
+      if (sources.size) return;
+      bus.disconnect();
+      if (currentMix?.bus === bus) currentMix = undefined;
+    };
+    source.start(at);
+    source.stop(at+length+.006);
+  }
+
+  function tone(at,from,to,length,peak,attack=.006) {
+    const osc = audio.createOscillator();
+    osc.frequency.setValueAtTime(from,start+at);
+    osc.frequency.exponentialRampToValueAtTime(to,start+at+length*.72);
+    voice(osc,osc,at,length,peak,attack);
+  }
+
+  function air(at,from,to,length,peak,attack) {
+    const source = audio.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const filter = audio.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.Q.value = .8;
+    filter.frequency.setValueAtTime(from,start+at);
+    filter.frequency.exponentialRampToValueAtTime(to,start+at+length);
+    source.connect(filter);
+    voice(source,filter,at,length,peak,attack);
+  }
+
   const solo = tiers.length === 1;
-  const track = solo ? full : normal;
-  const cues = solo ? [[0,0,beachhardtOpening.audioDuration]] : tiers.map((tier,index) => [
-    instant ? .025+.04*index : landAt(index), ...clips[tier]
-  ]);
-  if (!instant && !solo) cues.unshift([0,...clips.charge],[releaseAt,...clips.burst]);
-
-  function disconnect() {
-    mix.disconnect();
-    if (currentMix === mix) currentMix = undefined;
+  const release = solo ? beachhardtOpening.release : releaseAt;
+  if (!instant) {
+    // Latch, rising pressure and a single low impact under the launch.
+    for (const at of [.015,release*.42]) {
+      air(at,2900,620,.13,.22,.003);
+      tone(at,285,108,.16,.19);
+      tone(at,1270,998,.09,.045);
+    }
+    air(.04,210,2100,release+.23,.19,release-.065);
+    tone(.06,74,190,release+.12,.105,release-.095);
+    tone(release,145,49,.55,.42,.009);
+    air(release,1800,160,.76,.35,.017);
+    tone(release+.02,293.66,293.66,.68,.085,.025);
+    if (solo) air(release+.32,350,1640,1.91,.11,1.35);
   }
 
-  function schedule(buffer) {
-    if (!buffer || currentMix !== mix) {
-      disconnect();
-      return false;
+  // A short D-major phrase. Reduced motion plays just the strongest reward.
+  const best = tiers.reduce((a,b) => pitches[a] >= pitches[b] ? a : b);
+  (instant ? [best] : tiers).forEach((tier,index) => {
+    const at = instant ? 0 : landAt(index,solo);
+    const note = tier === "common" ? [220,293.66,369.99][index] : pitches[tier];
+    const sustain = tier === "legendary" ? 1.18 : tier === "epic" ? .86 : .5;
+    tone(at,128,67,.16,.115);
+    tone(at,note,note,sustain,.14,.012);
+    tone(at,note*2,note*2,sustain*.64,.034,.01);
+    if (tier === "legendary" || tier === "epic") {
+      tone(at+.065,note*.75,note*.75,sustain,.085,.035);
+      tone(at+.13,note*.5,note*.5,sustain,.09,.035);
     }
-    let remaining = 0;
-    const start = (solo ? audio.currentTime : now)+.018;
-    const earliest = audio.currentTime+.006;
-    for (const [time,offset,length] of cues) {
-      const at = start+time;
-      const skipped = Math.max(0,earliest-at);
-      if (skipped >= length) continue;
-      const source = audio.createBufferSource();
-      source.buffer = buffer;
-      source.connect(mix);
-      remaining++;
-      source.onended = () => {
-        remaining--;
-        if (!remaining) disconnect();
-      };
-      source.start(at+skipped,offset+skipped,length-skipped);
-    }
-    if (!remaining) disconnect();
-    return remaining > 0;
-  }
-
-  if (track.buffer) return schedule(track.buffer);
-  return loadRecording(track).then(schedule).catch(() => {
-    disconnect();
-    return false;
   });
 }
