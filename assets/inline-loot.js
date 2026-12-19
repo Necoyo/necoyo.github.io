@@ -1,5 +1,5 @@
 import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=14";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=16";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=17";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
