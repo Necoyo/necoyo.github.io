@@ -1,5 +1,5 @@
 import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=19";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=19";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=20";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -130,7 +130,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=19").then(({createScene}) => {
+import("./loot-scene.js?v=20").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -171,6 +171,7 @@ function buildDrop(item) {
 function showFeature(item,button,focus = true) {
   const gold = item === legendary;
   activeDrop = button;
+  delete vault.dataset.revealing;
   feature.dataset.rarity = item.rarity;
   byId("reward-nav").hidden = gold;
   byId("reward-position").textContent = (items.indexOf(item)+1) + " / " + items.length;
@@ -260,6 +261,7 @@ function startOpening() {
   nextBox.disabled = true;
   items = drawBox();
   const gotBeachhardt = items.includes(legendary);
+  delete vault.dataset.revealing;
   const gotGold = items.some(item => item.rarity === "legendary");
   vault.dataset.rarity = gotGold ? "legendary" : items.some(item => item.rarity === "epic") ? "epic" : "rare";
   vault.dataset.solo = String(gotBeachhardt);
@@ -281,12 +283,19 @@ function startOpening() {
   const resultsDelay = instant ? 0 : revealComplete(items.length,gotBeachhardt)*1000;
 
   buttons.forEach((button,index) => {
-    const arrive = () => { button.dataset.arrived = "true"; };
+    const arrive = () => {
+      if (!instant) vault.dataset.revealing = "true";
+      button.dataset.arrived = "true";
+    };
     if (instant) arrive();
     else setTimeout(arrive,landAt(index,gotBeachhardt)*1000);
   });
 
   setTimeout(() => {
+    const opened = boxNumber;
+    setTimeout(() => {
+      if (opened === boxNumber) delete vault.dataset.revealing;
+    },650);
     nextBox.hidden = false;
     nextBox.disabled = false;
     if (gotBeachhardt) {

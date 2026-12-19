@@ -19,7 +19,7 @@ async function prepareSamples() {
   if (!Decoder && !audio) return;
   loading = true;
   try {
-    const url = new URL("./loot/crate-cc0-v2.mp3",import.meta.url);
+    const url = new URL("./loot/launch-v3.mp3",import.meta.url);
     const response = await fetch(url,{signal:AbortSignal.timeout?.(10000)});
     if (!response.ok) return;
     const decoder = Decoder ? new Decoder(2,1,44100) : audio;
