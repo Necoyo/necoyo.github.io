@@ -6,9 +6,57 @@ let audio, output, room, noise, brass, currentMix;
 let volume = .45;
 let enabled = true;
 
+// Kenney CC0 stereo mix. Each segment has a silent boundary for clean playback.
+// Offsets and durations in seconds. The solo opening has a longer flight.
+const opening = [.05,2.15];
+const soloOpening = [2.30,3.75];
+const fanfares = { rare:[6.20,1.70], epic:[8.10,1.70], legendary:[10,1.70] };
+let samples, loading;
+
+async function prepareSamples() {
+  if (samples || loading) return;
+  const Decoder = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Decoder && !audio) return;
+  loading = true;
+  try {
+    const url = new URL("./loot/crate-cc0-v1.mp3",import.meta.url);
+    const response = await fetch(url,{signal:AbortSignal.timeout?.(10000)});
+    if (!response.ok) return;
+    const decoder = Decoder ? new Decoder(2,1,44100) : audio;
+    const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
+    if (decoded.duration >= 11.7) samples = decoded;
+  } catch {
+    // Use the procedural mix for this opening. Retry on a subsequent play.
+  } finally {
+    loading = false;
+  }
+}
+
+function playSamples(tiers,instant,start,bus,sources) {
+  function cue([offset,duration],delay) {
+    const source = audio.createBufferSource();
+    source.buffer = samples;
+    source.connect(bus);
+    sources.add(source);
+    source.onended = () => {
+      source.disconnect();
+      sources.delete(source);
+      if (sources.size) return;
+      bus.disconnect();
+      if (currentMix?.bus === bus) currentMix = undefined;
+    };
+    source.start(start+delay,offset,duration);
+  }
+  const solo = tiers.length === 1;
+  const best = tiers.reduce((a,b) => rank[a] >= rank[b] ? a : b);
+  if (!instant) cue(solo ? soloOpening : opening,0);
+  cue(fanfares[best] || fanfares.rare,instant ? 0 : landAt(tiers.length-1,solo));
+}
+
 export function setLootAudio(on,level = volume) {
   volume = Math.max(0,Math.min(1,level));
   enabled = on;
+  if (enabled && volume) prepareSamples();
   if (output) output.gain.setTargetAtTime(on ? volume : 0,audio.currentTime,.012);
 }
 
@@ -19,6 +67,9 @@ function initAudio() {
   output = audio.createGain();
   output.gain.value = enabled ? volume : 0;
   output.connect(audio.destination);
+}
+
+function initFallback() {
   // A short stereo room joins the impacts and ringing metal. Keep the dry
   // attack intact and put the master volume after both paths for immediate mute.
   const impulse = audio.createBuffer(2,Math.floor(audio.sampleRate*.72),audio.sampleRate);
@@ -56,9 +107,12 @@ export function playLootAudio(tiers,instant) {
   }
   const bus = audio.createGain();
   bus.connect(output);
-  bus.connect(room);
   const sources = new Set();
   currentMix = {bus,sources};
+  if (samples) return playSamples(tiers,instant,start,bus,sources);
+  prepareSamples();
+  if (!room) initFallback();
+  bus.connect(room);
 
   // Reuse a few positions across the sound stage, with a mono fallback.
   const channels = new Map([[0,bus]]);
