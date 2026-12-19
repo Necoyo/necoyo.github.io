@@ -7,8 +7,8 @@
   <meta name="description" content="Find your strongest heroes, see which ones suit your map and test your mouse sensitivity with Necoyo’s Overwatch tools.">
   <title>Overwatch Tools · Necoyo</title>
   <link rel="stylesheet" href="/assets/tools.css?v=library-2">
-  <link rel="stylesheet" href="/assets/inline-loot.css?v=24">
-  <script type="module" src="/assets/inline-loot.js?v=24"></script>
+  <link rel="stylesheet" href="/assets/inline-loot.css?v=25">
+  <script type="module" src="/assets/inline-loot.js?v=25"></script>
 <link rel="stylesheet" href="/hero-coach/assets/tool-nav.css?v=1">
 <script src="/hero-coach/assets/tool-nav.js?v=2"></script>
   <link rel="stylesheet" href="/assets/quick-maps.css?v=1">
@@ -157,9 +157,16 @@
             <div class="projection" id="feature-art"></div>
           </div>
           <div id="legendary-controls" class="legendary-controls" hidden>
-            <div class="turntable" id="turntable" role="group" aria-label="Rotate the Beachhardt 3D model">
+            <div id="model-drag" aria-hidden="true"></div>
+            <div class="turntable" id="turntable" role="group" aria-label="Beachhardt 3D view">
               <button type="button" data-turn="-1" aria-label="Rotate left">↶</button>
               <button type="button" data-turn="1" aria-label="Rotate right">↷</button>
+              <div class="zoom-level">
+                <button type="button" id="zoom-out" aria-label="Zoom out" aria-keyshortcuts="-">−</button>
+                <span id="zoom-level" aria-label="Zoom" role="meter" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1">1×</span>
+                <button type="button" id="zoom-in" aria-label="Zoom in" aria-keyshortcuts="+">+</button>
+              </div>
+              <button type="button" id="reset-view" aria-label="Reset view" aria-keyshortcuts="0">Reset</button>
             </div>
           </div>
           <div class="reward-nav" id="reward-nav">

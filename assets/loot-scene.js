@@ -164,7 +164,7 @@ export function createScene(canvas, vault) {
     camera.updateProjectionMatrix();
   }
 
-  function render({state,elapsed,turn,legendary,tiers,motion,settling,landingPoints}) {
+  function render({state,elapsed,turn,magnification=1,focusY=3.65,legendary,tiers,motion,settling,landingPoints}) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
@@ -172,7 +172,7 @@ export function createScene(canvas, vault) {
     const t = lineup ? revealComplete(tiers.length,false)+(settling && motion ? elapsed : 1)
       : playing ? Math.max(0,elapsed) : -1;
     const age = t-releaseAt;
-    const narrow = ratio<1.33;
+    const narrow = lastWidth < 640;
     const skinHeight = narrow ? Math.max(5.85,3.75/ratio) : 4.40;
     const shift = showingSkin && !narrow ? skinHeight*ratio*.17 : 0;
     stage.visible = state==="ready" || playing || lineup;
@@ -224,7 +224,13 @@ export function createScene(canvas, vault) {
       ambient.intensity=1.52;
       ambient.color.setHex(0xbad7f3);
       ambient.groundColor.setHex(0x33415b);
-      aim(skinHeight,skinView,narrow ? 2.42 : 1.80);
+      // Zoom the camera about the model, keeping the offset turntable
+      // in place on wide screens. The focus height is in scene units.
+      const scale = showingSkin ? magnification : 1;
+      const center = narrow ? 2.42 : 1.80;
+      const weight = 1 - 1/scale;
+      aim(skinHeight/scale,skinView,center + (focusY-center)*weight);
+      camera.position.addScaledVector(side,shift*weight);
     }
     const goldAge = state === "legendary" ? elapsed : -1;
     sparks.visible = motion && showingSkin && goldAge < 2.2;

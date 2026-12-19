@@ -49,8 +49,11 @@ let scene;
 let items = [];
 let state = "ready";
 let stateStart = performance.now();
-let turn = 0, targetTurn = 0;
-let drag;
+const homeTurn = -.14, homeHeight = 3.80;
+const surface = byId("model-drag");
+const pointers = new Map();
+let turn = homeTurn, targetTurn = homeTurn;
+let magnification = 1, targetZoom = 1, focusY = homeHeight;
 let frame = 0;
 let inView = true;
 let legendaryModelReady;
@@ -61,12 +64,15 @@ let landingPoints = [];
 function render(time) {
   frame = 0;
   if (!scene) return;
-  turn += (targetTurn - turn) * (reduced.matches ? 1 : .22);
+  const instant = reduced.matches || pointers.size > 0;
+  turn = instant || Math.abs(targetTurn-turn)<.001 ? targetTurn : turn + (targetTurn-turn)*.22;
+  magnification = instant || Math.abs(targetZoom-magnification)<.001 ? targetZoom : magnification + (targetZoom-magnification)*.24;
+  if (magnification === 1) focusY = homeHeight;
   const elapsed = (time - stateStart) / 1000;
   const firstFrame = vault.dataset.render === "loading";
   try {
     scene.render({
-      state, elapsed, time:time/1000, turn,
+      state, elapsed, time:time/1000, turn, magnification, focusY,
       legendary:items.some(item => item.rarity === "legendary"), tiers:items.map(item => item.rarity), motion:!reduced.matches, settling:!!vault.dataset.revealing, landingPoints
     });
   } catch (error) {
@@ -76,7 +82,7 @@ function render(time) {
   }
   if (firstFrame) enableBox("3d");
   if (!reduced.matches && (state === "opening" || (state === "drops" && vault.dataset.revealing && elapsed<.65) ||
-      (state === "legendary" && (elapsed < 2.3 || Math.abs(targetTurn - turn) > .001)))) requestFrame();
+      (state === "legendary" && (elapsed < 2.3 || turn !== targetTurn || magnification !== targetZoom)))) requestFrame();
 }
 
 // Initialization and resizing need one frame even below the fold. Only
@@ -132,7 +138,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=24").then(({createScene}) => {
+import("./loot-scene.js?v=25").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -198,7 +204,7 @@ function showFeature(item,button,focus = true) {
   byId("feature-type").textContent = rarityLabel[item.rarity] + " · " + item.kind;
   featureName.textContent = item.name;
   const help = byId("feature-help");
-  help.textContent = gold ? `${beachhardtOdds} · Drag or use the arrows to rotate` : item.hero;
+  help.textContent = gold ? modelHelp() : item.hero;
   const source = byId("feature-source");
   source.hidden = !item.url;
   if (item.url) source.href = item.url;
@@ -223,7 +229,7 @@ function showFeature(item,button,focus = true) {
   }
   const openedBox = boxNumber;
   if (gold) {
-    turn = targetTurn = -.14;
+    resetView(true);
     const modelIsReady = scene?.hasKnight();
     controls.hidden = !modelIsReady;
     if (!scene) help.textContent = `${beachhardtOdds} · 3D preview unavailable on this device`;
@@ -237,7 +243,7 @@ function showFeature(item,button,focus = true) {
           return;
         }
         controls.hidden = false;
-        help.textContent = `${beachhardtOdds} · Drag or use the arrows to rotate`;
+        help.textContent = modelHelp();
         if (!modelIsReady) setState("legendary");
       });
     }
@@ -294,6 +300,8 @@ async function startOpening(event) {
   try { await playLootAudio(instant); }
   catch { /* Opening stays usable without audio. */ }
   boxNumber++;
+  pointers.clear();
+  delete vault.dataset.zoomed;
   feature.hidden = true;
   rewardList.replaceChildren();
   items = drawBox();
@@ -347,20 +355,102 @@ async function startOpening(event) {
 openBox.addEventListener("click",startOpening);
 nextBox.addEventListener("click",startOpening);
 
-controls.addEventListener("pointerdown",event => {
-  if (event.target.closest("button") || event.button > 0) return;
-  drag = {x:event.clientX,turn:targetTurn,id:event.pointerId};
-  controls.setPointerCapture(event.pointerId);
+function modelHelp() {
+  return beachhardtOdds + "\n" + (targetZoom > 1 ? "Drag to rotate or pan vertically" : "Drag to rotate · Scroll or pinch to zoom");
+}
+
+function setZoom(value) {
+  targetZoom = Math.min(3,Math.max(1,value));
+  const level = byId("zoom-level");
+  const amount = Number(targetZoom.toFixed(2));
+  level.textContent = amount + "×";
+  level.setAttribute("aria-valuenow",amount);
+  level.setAttribute("aria-valuetext",amount + " times");
+  const focused = document.activeElement;
+  const out = byId("zoom-out"), into = byId("zoom-in");
+  out.disabled = targetZoom === 1;
+  into.disabled = targetZoom === 3;
+  if ((focused === out || focused === into) && focused.disabled) {
+    (focused === out ? into : out).focus({preventScroll:true});
+  }
+  vault.toggleAttribute("data-zoomed",targetZoom > 1);
+  const help = byId("feature-help");
+  if (help.textContent !== modelHelp()) help.textContent = modelHelp();
+  requestFrame();
+}
+
+function resetView(immediate = false) {
+  // Take the short way home even after several full turns.
+  const delta = homeTurn - turn;
+  targetTurn = turn + Math.atan2(Math.sin(delta),Math.cos(delta));
+  if (immediate) {
+    turn = targetTurn = homeTurn;
+    magnification = 1;
+    focusY = homeHeight;
+  }
+  setZoom(1);
+}
+
+function pan(delta) {
+  if (targetZoom <= 1) return;
+  focusY = Math.max(.05,Math.min(3.95,focusY + delta));
+  requestFrame();
+}
+
+surface.addEventListener("pointerdown",event => {
+  if (event.button !== 0 || pointers.size >= 2) return;
+  surface.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId,event);
 });
-controls.addEventListener("pointermove",event => {
-  if (drag?.id !== event.pointerId) return;
-  targetTurn = drag.turn + (event.clientX - drag.x) * .018;
+surface.addEventListener("pointermove",event => {
+  const prior = pointers.get(event.pointerId);
+  if (!prior) return;
+  pointers.set(event.pointerId,event);
+  if (pointers.size === 2) {
+    const other = Array.from(pointers.values()).find(p => p.pointerId !== event.pointerId);
+    const distance = p => Math.max(12,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY));
+    setZoom(targetZoom * distance(event)/distance(prior));
+    return;
+  }
+  targetTurn += (event.clientX-prior.clientX)*.018;
+  pan((event.clientY-prior.clientY)*.011 / Math.max(1,targetZoom-1));
   requestFrame();
 });
-controls.addEventListener("lostpointercapture",() => { drag = undefined; });
+for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
+  surface.addEventListener(type,event => pointers.delete(event.pointerId));
+}
+surface.addEventListener("wheel",event => {
+  // Leave browser zoom shortcuts and scroll at the limits alone.
+  if (event.ctrlKey || event.metaKey || event.shiftKey || !event.deltaY) return;
+  if (targetZoom === 1 && event.deltaY > 0 || targetZoom === 3 && event.deltaY < 0) return;
+  event.preventDefault();
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1);
+  setZoom(targetZoom - Math.min(.5,Math.max(-.5,pixels*.0025)));
+},{passive:false});
+
+function rotate(step) {
+  targetTurn += step * Math.PI / 4;
+  requestFrame();
+}
 controls.addEventListener("click",event => {
-  const button = event.target.closest("[data-turn]");
+  const button = event.target.closest("button");
   if (!button) return;
-  targetTurn += Number(button.dataset.turn) * Math.PI / 4;
-  requestFrame();
+  if (button.dataset.turn) rotate(Number(button.dataset.turn));
+  else if (button.id === "zoom-in") setZoom(targetZoom + .25);
+  else if (button.id === "zoom-out") setZoom(targetZoom - .25);
+  else if (button.id === "reset-view") resetView();
+});
+feature.addEventListener("keydown",event => {
+  if (state !== "legendary" || controls.hidden || event.altKey || event.ctrlKey || event.metaKey) return;
+  switch (event.key) {
+    case "+": case "=": setZoom(targetZoom + .25); break;
+    case "-": setZoom(targetZoom - .25); break;
+    case "0": resetView(); break;
+    case "ArrowLeft": rotate(-1); break;
+    case "ArrowRight": rotate(1); break;
+    case "ArrowUp": if (targetZoom === 1) return; pan(.25); break;
+    case "ArrowDown": if (targetZoom === 1) return; pan(-.25); break;
+    default: return;
+  }
+  event.preventDefault();
 });
