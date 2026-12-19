@@ -1,5 +1,5 @@
-import { beachhardtOpening, landAt, releaseAt, revealComplete } from "./loot-motion.js?v=19";
-import { playLootAudio, setLootAudio } from "./loot-sound.js?v=20";
+import { landAt, releaseAt, revealComplete } from "./loot-motion.js?v=21";
+import { playLootAudio, setLootAudio } from "./loot-sound.js?v=21";
 import { rewardPools } from "./loot-catalog.js";
 
 const legendary = { name:"Beachhardt",kind:"Fan-made skin",rarity:"legendary" };
@@ -130,7 +130,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=20").then(({createScene}) => {
+import("./loot-scene.js?v=21").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);
@@ -254,29 +254,27 @@ function measureLandings() {
   });
 }
 
-function startOpening() {
-  if (state === "opening") return;
+async function startOpening(event) {
+  if (state === "opening" || event.currentTarget.disabled) return;
+  event.currentTarget.disabled = true;
+  const instant = reduced.matches;
+  try { await playLootAudio(instant); }
+  catch { /* Opening stays usable without audio. */ }
   boxNumber++;
   feature.hidden = true;
-  nextBox.disabled = true;
   items = drawBox();
   const gotBeachhardt = items.includes(legendary);
   delete vault.dataset.revealing;
   const gotGold = items.some(item => item.rarity === "legendary");
   vault.dataset.rarity = gotGold ? "legendary" : items.some(item => item.rarity === "epic") ? "epic" : "rare";
   vault.dataset.solo = String(gotBeachhardt);
-  vault.style.setProperty("--loot-release",`${gotBeachhardt ? beachhardtOpening.release : releaseAt}s`);
+  vault.style.setProperty("--loot-release",`${releaseAt}s`);
   const buttons = items.map(buildDrop);
   drops.replaceChildren(...buttons);
   drops.hidden = false;
   if (scene && gotBeachhardt) legendaryModelReady ||= scene.prepareKnight().catch(() => false);
   guide.textContent = "Opening…";
   announcement.textContent = "Opening loot box.";
-  const instant = reduced.matches;
-  if (sound.checked) {
-    try { playLootAudio(items.map(item => item.rarity),instant); }
-    catch { /* Opening stays usable without audio. */ }
-  }
   setState("opening");
   measureLandings();
 

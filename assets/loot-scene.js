@@ -1,6 +1,6 @@
 import * as THREE from "./loot/three.module.min.js";
 import { createCrate } from "./loot-crate.js?v=4";
-import { beachhardtOpening, releaseAt, launchAt, landAt } from "./loot-motion.js?v=19";
+import { impactAt, unlockAt, releaseAt, launchAt, landAt } from "./loot-motion.js?v=21";
 import { makeBurst } from "./loot-burst.js?v=20";
 import { createEruption } from "./loot-eruption.js";
 
@@ -267,12 +267,12 @@ export function createScene(canvas, vault) {
     const showingSkin = state === "legendary" && turntable.children.length > 0;
     const solo = tiers.length === 1;
     const playing = motion && state === "opening";
-    const release = solo ? beachhardtOpening.release : releaseAt;
+    const release = releaseAt;
     const flight = landAt(0,solo)-release;
     const shift = moveCamera(showingSkin,playing ? elapsed : -1,release,flight);
     const burstAge = elapsed-release;
     const retreat = playing ? ease(clamp((burstAge-.165)/.285,0,1)) : 0;
-    const winding = clamp(elapsed/release,0,1);
+    const winding = clamp((elapsed-unlockAt)/(release-unlockAt),0,1);
     const progress = !playing ? 0 : burstAge < 0
       ? .565 * (.75*winding + .25*winding*winding)
       : .565 + .435 * (1-Math.pow(1-clamp(burstAge/.17,0,1),2.6));
@@ -281,7 +281,12 @@ export function createScene(canvas, vault) {
     shadow.visible = crate.group.visible;
     shadow.material.opacity = 1-retreat;
     const kick = playing && burstAge >= 0 && burstAge < .15 ? Math.sin(Math.PI*burstAge/.15)*.10 : 0;
-    crate.group.position.y = kick-retreat*2.65;
+    // A short lift, hard landing and damped rebound before the locks turn.
+    const impactAge = elapsed-impactAt;
+    const lift = !playing ? 0 : impactAge < 0
+      ? .31*Math.sin(Math.PI*clamp(elapsed/impactAt,0,1))
+      : .11*Math.sin(impactAge*36)*Math.exp(-impactAge*14);
+    crate.group.position.y = lift+kick-retreat*2.65;
     if (crate.group.visible) crate.animate(motion ? time : 0,progress,goldenBurst);
     const charge = playing ? ease(clamp((winding-.1)/.9,0,1)) : 0;
     const strain = playing && burstAge < 0 ? charge*charge : 0;
@@ -299,15 +304,16 @@ export function createScene(canvas, vault) {
       platform.scale.setScalar(1-.12*charge+.2*blast);
     }
     glow.intensity = (solo ? 146 : 116)*blast + (12*charge+10*strain)*(1-retreat)*(1-blast);
-    pulse.visible = playing && burstAge >= 0 && burstAge < .35;
+    const pulseAge = burstAge < 0 ? impactAge : burstAge;
+    pulse.visible = playing && pulseAge >= 0 && pulseAge < .35;
     if (pulse.visible) {
-      pulse.scale.setScalar(.8+5.25*(1-Math.exp(-burstAge*13)));
-      pulse.material.opacity = Math.exp(-burstAge*11);
+      pulse.scale.setScalar(.8+(burstAge < 0 ? 2.8 : 5.25)*(1-Math.exp(-pulseAge*13)));
+      pulse.material.opacity = (burstAge < 0 ? .55 : 1)*Math.exp(-pulseAge*11);
       pulse.material.color.copy(glow.color);
     }
     eruption.render(playing ? burstAge*(solo ? .78 : 1.08) : -1,goldenBurst,camera,canvas.height/(camera.top-camera.bottom));
     for (const [i,{disc,material,trail,halo,wake}] of discs.entries()) {
-      const launch = launchAt(i,solo);
+      const launch = launchAt(i);
       const airborne = elapsed-launch;
       const progress = airborne/(landAt(i,solo)-launch);
       const destination = landingPoints[i];
