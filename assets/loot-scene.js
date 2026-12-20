@@ -105,7 +105,7 @@ export function createScene(canvas, vault) {
   scene.add(sparks);
 
   const models = new Map();
-  const pitView = new THREE.Vector3(.045,.15,1).normalize();
+  const pitView = new THREE.Vector3(-.539,.126,1).normalize();
   const turntable = new THREE.Group();
   const plinth = new THREE.Group();
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(1.04,1.21,.2,48),new THREE.MeshStandardMaterial({
@@ -178,7 +178,7 @@ export function createScene(canvas, vault) {
       : playing ? Math.max(0,elapsed) : -1;
     const age = t-releaseAt;
     const narrow = lastWidth < 640;
-    const skinHeight = pit ? (narrow ? Math.max(6.48,4.35/ratio) : Math.max(4.76,6.85/ratio))
+    const skinHeight = pit ? (narrow ? Math.max(6.84,4.35/ratio) : Math.max(4.76,6.85/ratio))
       : narrow ? Math.max(5.85,3.75/ratio) : 4.40;
     const shift = showingSkin && !narrow ? skinHeight*ratio*.17 : 0;
     stage.visible = state==="ready" || playing || lineup;
@@ -233,7 +233,7 @@ export function createScene(canvas, vault) {
       // Zoom the camera about the model, keeping the offset turntable
       // in place on wide screens. The focus height is in scene units.
       const scale = showingSkin ? magnification : 1;
-      const center = pit ? (narrow ? 2.45 : 1.85) : narrow ? 2.42 : 1.80;
+      const center = pit ? (narrow ? 2.42 : 1.85) : narrow ? 2.42 : 1.80;
       const weight = 1 - 1/scale;
       aim(skinHeight/scale,pit ? pitView : skinView,center + (focusY-center)*weight);
       camera.position.addScaledVector(side,shift*weight);
@@ -252,7 +252,8 @@ export function createScene(canvas, vault) {
       sparkGeometry.attributes.position.needsUpdate = true;
     }
 
-    turntable.visible = plinth.visible = showingSkin;
+    turntable.visible = showingSkin;
+    plinth.visible = showingSkin && !pit;
     if (showingSkin) {
       for (const asset of models.values()) asset.model.visible = asset === current;
       const t = motion ? clamp(goldAge/.6,0,1) : 1;
@@ -261,21 +262,18 @@ export function createScene(canvas, vault) {
       turntable.rotation.y = turn + (1-t)*1.15;
       turntable.scale.setScalar(.85 + t*.15);
       if (pit) {
-        key.position.set(-2,6,6);
-        key.intensity=2.69;
-        ambient.intensity=1.48;
-        rim.intensity=2.85;
+        key.position.set(-4.85,5.6,4.1);
+        key.intensity=2.36;
+        ambient.intensity=1.04;
+        rim.intensity=2.54;
         moving=current.update(time,turntable.rotation.y,motion);
       }
-      gold.material.emissiveIntensity=pit ? .27 : 1.6;
-      stageRing.visible=!pit;
-      plinth.scale.set(pit?1.975:1.14,1,pit?1.975:1.14);
       plinth.position.copy(side).multiplyScalar(shift);
       spotlight.position.copy(plinth.position).add(new THREE.Vector3(0,1.1,2.4));
-      spotlight.intensity = pit ? 9-4*t : 34 - 13*t;
+      spotlight.intensity = pit ? 8-4*t : 34 - 13*t;
       stageRim.target.position.copy(plinth.position);
       stageRim.position.copy(plinth.position).add(new THREE.Vector3(-3.2,4.6,-2.8));
-      stageRim.intensity = pit ? 2.4 : 3.35;
+      stageRim.intensity = pit ? 5.57 : 3.35;
       stageRing.scale.setScalar(motion ? .88+.12*t : 1);
       stageRing.material.opacity = .46+.29*(1-t);
     } else {
@@ -293,8 +291,12 @@ export function createScene(canvas, vault) {
       if (models.has(id)) return;
       let asset;
       if (id === "ballpit") {
-        const {createBallpit} = await import("./ballpit.js?v=26");
-        asset = createBallpit(THREE);
+        const [{createBallpit},visibility,pilot] = await Promise.all([
+          import("./ballpit.js?v=27"),
+          import("./pit-finish.js?v=27").then(m=>m.loadShading()),
+          import("./pit-model.js?v=27").then(m=>m.loadPilot(THREE))
+        ]);
+        asset = createBallpit(THREE,visibility,pilot);
       } else {
         const {loadBeachhardt} = await import("./loot/weave/load-beachhardt.js");
         asset = {model:await loadBeachhardt(THREE)};

@@ -161,7 +161,7 @@ function useFallback(error) {
   console.info("The 3D loot stage is unavailable.",error.message);
 }
 
-import("./loot-scene.js?v=26").then(({createScene}) => {
+import("./loot-scene.js?v=27").then(({createScene}) => {
   scene = createScene(canvas,vault);
   drawOnce();
 }).catch(useFallback);

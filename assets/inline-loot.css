@@ -356,6 +356,37 @@
 [data-zoomed] .loot-feature {
   background:radial-gradient(ellipse 29rem 15rem at 0 0,#0d1627e6 0%,#0d1627a8 52%,transparent 100%);
 }
+[data-state="legendary"][data-model="ballpit"] {
+  background:radial-gradient(ellipse 32% 80% at var(--light-x) 1%,#c77d3fba,#82552e56 48%,transparent 100%),
+    radial-gradient(ellipse at 68% 88%,#50689d,#172f55 43%,#0b1528 78%);
+}
+[data-model="ballpit"] .stage-floor {
+  background:radial-gradient(ellipse at var(--light-x) 82%,#f8bc6d88,transparent 51%),
+    radial-gradient(ellipse at 50% 67%,#9fb5ef88,transparent 54%),
+    linear-gradient(transparent 62%,#091835 100%);
+}
+[data-model="ballpit"] .stage-aperture {
+  background:radial-gradient(ellipse 20% 63% at var(--light-x) -4%,#ffdb98aa,#f3a9551a 72%,transparent),
+    radial-gradient(ellipse 18% 37% at 91% 68%,#85a9ed51,transparent),
+    radial-gradient(ellipse 14% 21% at 36% 61%,#8fb8ff41,transparent);
+}
+[data-model="ballpit"] .stage-aperture::after {
+  content:""; position:absolute; inset:0;
+  background:
+    radial-gradient(circle at 34% 19%,#fff5cd 0 .45px,#ffac43a6 .9px,transparent 2.4px) 0 0/133px 189px,
+    radial-gradient(circle at 57% 33%,#ffe8b896 .58px,transparent 1px) 0 0/51px 67px,
+    radial-gradient(circle at 28% 87%,#fff3d4c9 .37px,transparent 1px) 0 0/91px 39px,
+    radial-gradient(circle at 73% 66%,#ffb04aa1 .4px,transparent 1.15px) 0 0/69px 101px;
+  mask-image:radial-gradient(ellipse 42% 76% at var(--light-x) 22%,black 7%,transparent 93%);
+}
+[data-state="legendary"][data-model="ballpit"]::after {
+  background:conic-gradient(from 147deg at var(--light-x) -31%,transparent,#ffb46809 8deg,
+    #ffc77633 12deg,transparent 14deg,#ffd58826 16deg,transparent 21deg,#ffdf905c 32deg,
+    #feae5010 36deg,#fac06724 41deg,transparent 43deg,#ffbf662f 47deg,transparent 60deg);
+}
+[data-model="ballpit"][data-zoomed] .loot-feature {
+  background:radial-gradient(ellipse 45% 55% at 1% 10%,#0d1627fa 0%,#0d1627cb 60%,transparent);
+}
 .loot-footer { display:flex; align-items:flex-start; gap:.65rem; justify-content:space-between; padding:1rem 1.4rem 1.4rem; flex-wrap:wrap; color:#b9c9dc; font-size:.82rem; }
 .loot-notes summary { cursor:pointer; width:fit-content; }
 .loot-notes p { margin:.55rem 0; }
@@ -420,7 +451,7 @@
   [data-model="ballpit"] #feature-name { font-size:clamp(1.45rem,9cqi,2rem); }
   #model-drag { inset:6.25rem 5% 3.75rem; }
   .turntable { bottom:.65rem; left:50%; transform:translateX(-50%); }
-  [data-zoomed] .loot-feature { background:linear-gradient(#0d1627c9 0%,#0d162785 6rem,transparent 9rem); }
+  [data-zoomed] .loot-feature,[data-model="ballpit"][data-zoomed] .loot-feature { background:linear-gradient(#0d1627c9 0%,#0d162785 6rem,transparent 9rem); }
 }
 @container loot-stage (max-width:20rem) {
   .turntable { gap:.15rem; }

@@ -1,29 +1,30 @@
 import { makeBalls } from "./ballpit-motion.js?v=26";
-import { makePilot } from "./ballpit-pilot.js?v=26";
+import { acrylic, displayBase, finish, lightSpill } from "./pit-finish.js?v=27";
 
 const pi=Math.PI, tau=2*pi;
 const colors=[0xf40c1d,0xffb200,0x00c5d5,0xf71563,0xff4a02,0x03c5ca];
 
-export function createBallpit(T) {
+export function createBallpit(T,visibility,pilot) {
   const root=new T.Group();
   const body=new T.Group();
   root.add(body);
-  const Y=1.74, R=1.20;
+  const Y=1.66, R=1.20;
   const V=T.Vector3;
   const standard=(color,metalness=.1,roughness=.38,extra={})=>
     new T.MeshStandardMaterial({color,metalness,roughness,...extra});
-  const blue=standard(0x244580,.48,.33), gold=standard(0xffac04,.33,.31);
-  const ivory=standard(0xf6f1dc,.28,.26), rim=standard(0xa6adba,.84,.28);
-  const steel=standard(0x474a56,.75,.32), rubber=standard(0x14182b,.07,.63);
-  const lamp=standard(0x9fffff,.07,.25,{emissive:0x00eaff,emissiveIntensity:3.1});
-  const aqua=standard(0x097eae,.36,.25,{emissive:0x00a5e5,emissiveIntensity:.65});
+  const blue=standard(0x304b86,.38,.326), gold=standard(0xffa90d,.29,.315);
+  const ivory=standard(0xffefd8,.265,.334), rim=standard(0xccc6c3,.84,.259);
+  const steel=standard(0x575560,.64,.321), rubber=standard(0x141525,.08,.54);
+  const lamp=standard(0x53faff,.02,.28,{emissive:0x00edff,emissiveIntensity:2.8});
+  const aqua=standard(0x0472ad,.36,.25,{emissive:0x00c5f8,emissiveIntensity:1.04});
   const gloss=standard(0xffffff,.02,.22);
   // Contact shade across each ball suggests the surrounding packed layer.
   gloss.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>",`
       float edge = 1.-max(0.,normal.z);
       float falloff = smoothstep(-.86,.45,normal.y);
-      outgoingLight *= (.55+.45*falloff)*(1.-.6*edge*edge);
+      outgoingLight *= (.48+.52*falloff)*(1.-.53*edge*edge);
+      outgoingLight+=vec3(.87,.86,.97)*pow(max(0.,dot(normal,normalize(vec3(.69,.46,.51)))),53.);
       #include <opaque_fragment>`);
   };
   const group=(parent,x=0,y=0,z=0)=>{
@@ -75,7 +76,9 @@ export function createBallpit(T) {
     const o=cyl(parent,rim,x,y,z,r,.016,r,6);o.rotation.x=pi/2;
     const head=cyl(parent,steel,x,y,z+.009,r*.51,.004,r*.51,6);head.rotation.x=pi/2;
   }
-  function light(parent,x,y,z,width=.195,height=.047) {
+  const lights=[];
+  function light(parent,x,y,z,width=.181,height=.046) {
+    lights.push([parent,x,y,z,width,height]);
     box(parent,rubber,x,y,z,width+.046,height+.044,.035,.017);
     box(parent,aqua,x,y,z+.016,width+.025,height+.018,.025);
     box(parent,lamp,x,y,z+.032,width,height,.018);
@@ -89,23 +92,23 @@ export function createBallpit(T) {
       [r,width/2-.009],[r-.009,width/2],[r-thickness,width/2],[r-thickness,-width/2]];
     mesh(parent,new T.LatheGeometry(shape.map(([x,y])=>new T.Vector2(x,y)),80,start,length),m,0,height,0);
   }
-  belt(globe,blue,0,1.235,.163,.043);
-  for(const s of [-1,1])belt(globe,rim,s*.078,1.23,.012,.021);
+  belt(globe,blue,0,1.245,.19,.05);
+  for(const s of [-1,1])belt(globe,rim,s*.092,1.24,.015,.023);
   for(let i=0;i<12;i++){
     const bracket=group(globe);bracket.rotation.y=i*pi/6;
-    if(i%3!==0 || i%6===0)light(bracket,0,0,1.231);
-    bolt(bracket,.17,0,1.23,.019);
+    if(i%3!==0 || i%6===0)light(bracket,0,0,1.246);
+    bolt(bracket,.17,0,1.237,.019);
   }
   for(let i=0;i<4;i++){
     const brace=group(globe);brace.rotation.y=(i+.5)*pi/2;
     const strap=group(brace);strap.rotation.z=pi/2;
-    belt(strap,blue,0,1.22,.13,.032,-1.21,2.035);
-    for(const s of [-1,1])belt(strap,rim,s*.065,1.214,.008,.015,-1.21,2.035);
-    box(brace,ivory,0,0,1.243,.17,.247,.067,.024);
-    for(const x of [-.052,.052])for(const y of [-.086,.086])bolt(brace,x,y,1.279,.018);
+    belt(strap,blue,0,1.231,.166,.043,-1.21,2.035);
+    for(const s of [-1,1])belt(strap,rim,s*.083,1.229,.013,.018,-1.21,2.035);
+    box(brace,ivory,0,0,1.254,.192,.263,.087,.024);
+    for(const x of [-.061,.061])for(const y of [-.094,.094])bolt(brace,x,y,1.299,.022);
     const buckle=group(brace);buckle.rotation.x=-.783;
-    box(buckle,gold,0,0,1.228,.185,.164,.073);
-    box(buckle,steel,0,0,1.264,.081,.092,.032);
+    box(buckle,gold,0,0,1.232,.196,.183,.081);
+    box(buckle,steel,0,0,1.27,.081,.105,.032);
     for(const x of [-.068,.068])bolt(buckle,x,0,1.27,.015);
   }
   // The hemisphere braces also meet at the underside of the drum.
@@ -117,92 +120,110 @@ export function createBallpit(T) {
     light(g,0,-1.18,.432,.126,.032);
   }
 
-  // Four suspension struts with pinned knees, pistons and curved toe armor.
+  // A low, load-bearing suspension. The drive boot pivots below the
+  // hydraulic knee and the arched shoe transfers its weight into the tread.
   for(let i=0;i<4;i++) {
-    const leg=group(body);leg.rotation.y=pi/4+i*pi/2;
-    const hip=group(leg,0,Y,0);hip.rotation.x=.635;
-    for(const [z,r,d,m] of [[1.17,.23,.115,rim],[1.24,.19,.09,rubber],[1.306,.157,.18,steel],
-        [1.32,.172,.028,rubber],[1.385,.145,.12,rim]]) {
-      cyl(hip,m,0,0,z,r,d).rotation.x=pi/2;
-    }
-    const pin=(y,z,r,m)=>{
-      rod(leg,m,[-.14,y,z],[.14,y,z],r);
-      for(const s of [-1,1]){
-        rod(leg,steel,[s*.14,y,z],[s*.165,y,z],r*.72);
-        rod(leg,rim,[s*.165,y,z],[s*.18,y,z],r*.52);
-        rod(leg,aqua,[s*.18,y,z],[s*.184,y,z],r*.32);
-      }
+    const leg=group(body);
+    leg.rotation.y=pi/4+i*pi/2;
+    const hip=group(leg,0,Y,0);
+    hip.rotation.x=.702;
+    const axle=(parent,mat,z,r,w,r2=r,n=32)=>{
+      const part=cyl(parent,mat,0,0,z,r,w,r2,n);
+      part.rotation.x=pi/2;
+      return part;
     };
-    pin(.83,1.16,.145,gold);
-    rod(leg,rubber,[0,.82,1.155],[0,.58,1.485],.106);
-    rod(leg,rim,[0,.779,1.22],[0,.61,1.454],.078);
-    for(const s of [-1,1])rod(leg,rim,[s*.102,.79,1.17],[s*.102,.562,1.466],.034);
-    const fairing=box(leg,gold,0,.753,1.365,.298,.155,.38,.043);
-    fairing.rotation.x=.65;
-    const white=box(leg,ivory,0,.712,1.493,.281,.123,.285,.035);
-    white.rotation.x=.75;
-    pin(.534,1.506,.129,ivory);
-    for(const s of [-1,1]) {
-      const rail=group(leg,s*.147,.435,1.619);
+    axle(hip,rubber,1.167,.292,.112,.324);
+    axle(hip,rim,1.228,.277,.067,.298);
+    axle(hip,steel,1.273,.249,.054,.265);
+    axle(hip,rubber,1.369,.184,.198,.221);
+    for(let k=0;k<4;k++){
+      const radius=.213-k*.012;
+      axle(hip,rubber,1.321+k*.045,radius,.022,radius+.014);
+      ring(hip,steel,0,0,1.305+k*.045,radius+.003,.009,32).rotation.x=0;
+    }
+    axle(hip,rim,1.482,.19,.076);
+    // Each knuckle has an inset pin, a bearing ring and a bolted flange.
+    function joint(y,z,r,w,mat,telltale=false) {
+      rod(leg,rubber,[-w,y,z],[w,y,z],r*.84,r*.84,24);
+      for(const s of [-1,1]) {
+        const g=group(leg,s*w,y,z);g.rotation.y=s*pi/2;
+        axle(g,mat,0,r,.067,r,16);
+        axle(g,steel,.033,r*.775,.036);
+        axle(g,rim,.056,r*.676,.02);
+        axle(g,rubber,.069,r*.509,.012);
+        if(telltale)ring(g,aqua,0,0,.079,r*.424,.011,24).rotation.x=0;
+        axle(g,rim,.08,r*.34,.021,r*.35,8);
+        if(!telltale)axle(g,steel,.091,.022,.006,.02,6);
+      }
+    }
+    joint(.667,1.144,.157,.179,gold);
+    rod(leg,steel,[0,.674,1.154],[0,.753,1.446],.134,.114);
+    for(const s of [-1,1]){
+      const x=.148*s;
+      rod(leg,rim,[x,.648,1.12],[x,.741,1.428],.062);
+      rod(leg,steel,[x,.687,1.245],[x,.718,1.353],.069);
+      rod(leg,rubber,[x,.745,1.415],[x,.455,1.663],.069);
+      rod(leg,rim,[x,.69,1.468],[x,.46,1.65],.055);
+      rod(leg,steel,[x,.596,1.547],[x,.49,1.638],.064);
+      hose(leg,rubber,[[x,.633,1.06],[x,.54,1.197],[x,.56,1.38],[x,.482,1.582]],.025,10);
+    }
+    const crown=group(leg,0,.78,1.383);
+    crown.rotation.x=.297;
+    box(crown,gold,0,0,0,.445,.229,.334,.055);
+    box(crown,steel,0,.109,-.029,.196,.035,.149);
+    for(let v=-1;v<=1;v++)box(crown,rubber,0,.127,-.03+v*.039,.143,.011,.021,.004);
+    joint(.716,1.406,.134,.201,gold);
+    const shin=group(leg,0,.65,1.577);
+    shin.rotation.x=.82;
+    box(shin,rubber,0,0,0,.292,.211,.41,.035);
+    box(shin,ivory,0,.082,-.027,.34,.146,.414,.047);
+    for(const s of [-1,1]){
+      const rail=group(shin,s*.168,.047,-.021);
       rail.rotation.y=s*pi/2;
-      box(rail,ivory,0,0,0,.254,.122,.043,.018).rotation.z=s*.64;
-      const hub=group(leg,s*.155,.393,1.715);
-      hub.rotation.y=s*pi/2;
-      cyl(hub,steel,0,0,0,.079,.041).rotation.x=pi/2;
-      cyl(hub,rim,0,0,.026,.067,.027).rotation.x=pi/2;
-      cyl(hub,aqua,0,0,.048,.045,.02).rotation.x=pi/2;
+      box(rail,ivory,0,0,0,.301,.132,.042,.014);
+      bolt(rail,.079,0,.021);
+      bolt(rail,-.097,0,.021);
     }
-    const toe=new T.Shape();
-    toe.moveTo(1.43,.49);toe.lineTo(1.5,.616);
-    toe.bezierCurveTo(1.75,.585,1.899,.39,1.876,.107);
-    toe.lineTo(1.836,.045);toe.lineTo(1.657,.045);
-    toe.bezierCurveTo(1.66,.25,1.58,.403,1.423,.411);toe.closePath();
-    const foot=mesh(leg,new T.ExtrudeGeometry(toe,{depth:.257,bevelSegments:2,steps:1,bevelThickness:.018,bevelSize:.014,curveSegments:9}),gold,.1285);
-    foot.rotation.y=-pi/2;
-    box(leg,rubber,0,.049,1.764,.307,.098,.25,.016);
-    for(let j=0;j<4;j++)box(leg,steel,0,.114+j*.071,1.86-j*j*.005,.26,.026,.057);
-    for (const s of [-1,1]) {
-      const axle=group(leg,.147*s,.359,1.708);
-      axle.rotation.y=s*pi/2;
-      bolt(axle,0,0,0,.051);
+    const led=group(shin,0,.151,.078);led.rotation.x=-pi/2;
+    light(led,0,0,0,.159,.039);
+    for(const s of [-1,1])bolt(led,s*.123,.194,0,.017);
+    joint(.408,1.648,.148,.194,ivory,true);
+
+    // Sweep the heavy toe cap around the arch, with a second layer of
+    // exposed black rubber and four ribs wrapping under its front edge.
+    function shoe(mat,points,width,bevel) {
+      const curve=new T.Shape();
+      for(const p of points) {
+        if(p.length===6)curve.bezierCurveTo(...p);
+        else if(p===points[0])curve.moveTo(...p);
+        else curve.lineTo(...p);
+      }
+      curve.closePath();
+      const part=mesh(leg,new T.ExtrudeGeometry(curve,{depth:width,bevelThickness:bevel,bevelSize:bevel,
+        bevelSegments:3,steps:1,curveSegments:23}),mat,width/2);
+      part.rotation.y=-pi/2;
     }
-    const cap=group(leg,0,.53,1.626);cap.rotation.x=-.81;
-    box(cap,ivory,0,0,0,.275,.208,.126,.034);
-    light(cap,0,0,.06,.133,.036);
-    for(const s of [-1,1])bolt(cap,s*.097,.073,.065,.016);
+    shoe(rubber,[[1.515,.489],[1.635,.489],[1.801,.409,1.848,.199,1.843,.019],
+      [1.579,.019],[1.592,.179,1.521,.224,1.441,.278]],.355,.015);
+    shoe(gold,[[1.48,.497],[1.617,.532],[1.817,.513,1.94,.322,1.903,.056],
+      [1.744,.04],[1.74,.265,1.601,.298,1.485,.345]],.404,.031);
+    box(leg,steel,0,.048,1.758,.449,.076,.326,.015);
+    box(leg,rubber,0,.019,1.74,.464,.036,.363,.009);
+    for(let j=0;j<4;j++) {
+      const y=.099+j*.072,z=1.94-.004*j*j;
+      const tread=box(leg,rubber,0,y,z,.189,.067,.037,.008);
+      tread.rotation.x=-.078*j;
+    }
+    for(const s of [-1,1]) {
+      const side=group(leg,.239*s,.313,1.785);side.rotation.y=s*pi/2;
+      bolt(side,0,0,0,.022);
+      bolt(side,-.077*s,-.198,0,.019);
+      const runner=box(leg,steel,.13*s,.322,1.864,.014,.021,.19,.004);
+      runner.rotation.x=.87;
+    }
   }
 
-  // Clear acrylic uses edge Fresnel plus reflected studio softboxes,
-  // avoiding a costly second rendering of the entire scene for refraction.
-  const glass=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`
-      varying vec3 vN;
-      void main(){
-        vN=normalMatrix*normal;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 vN;
-      void main(){
-        vec3 n=normalize(vN);
-        float edge=pow(1.-abs(n.z),2.65);
-        vec3 r=reflect(vec3(0.,0.,-1.),n);
-        vec2 p=r.xy;
-        float window=(1.-smoothstep(.072,.103,abs(abs(p.x)-.73)))*
-          (1.-smoothstep(.112,.13,abs(p.y-.508)))*smoothstep(.06,.15,r.z);
-        float strip=(1.-smoothstep(.012,.036,abs(abs(p.x)-.48)))*
-          smoothstep(-.3,.5,p.y)*smoothstep(.1,.3,r.z);
-        float glint=pow(max(0.,dot(r,normalize(vec3(-.6,.6,.54)))),200.);
-        vec3 tint=mix(vec3(.33,.69,.97),vec3(1.,.94,.83),smoothstep(.2,.8,p.y));
-        float arc = (1.-smoothstep(.015,.03,abs(abs(n.x)-.85+.72*n.y*n.y)))*
-          smoothstep(-.6,.56,n.y);
-        float sky=smoothstep(.22,.75,n.y);
-        float white=window*.56+strip*.32+glint*.64+arc*.56;
-        gl_FragColor=vec4(mix(tint,vec3(1.),.15+min(.84,white*1.6)),
-          min(1.,.04+sky*.12+edge*.8+white));
-      }`
-  });
+  const glass=acrylic(T);
   const shell=mesh(root,new T.SphereGeometry(R,64,40,0,tau,.69,pi-1.0),glass,0,Y,0);
   shell.renderOrder=3;
 
@@ -232,56 +253,100 @@ export function createBallpit(T) {
 
   // Each side dispenser has a separate cylindrical chamber of loose balls.
   for(const s of [-1,1]) {
-    const pod=group(body,s*1.68,Y+.08,0);
-    for(const [x,w,r,m] of [[1.24,.146,.204,steel],[1.307,.073,.175,rim],[1.386,.164,.114,rubber]]) {
+    const pos=s*1.725;
+    const pod=group(body,pos,Y+.067,0);
+    const tube=group(root,pos,Y+.067,0);
+    pod.scale.setScalar(1.151);
+    tube.scale.copy(pod.scale);
+    for(const [x,w,r,m] of [[1.23,.12,.233,steel],[1.297,.073,.208,rim],[1.346,.074,.144,rubber],[1.408,.083,.158,rim],[1.441,.072,.191,gold]]) {
       rod(body,m,[s*(x-w/2),Y,0],[s*(x+w/2),Y,0],r);
     }
-    const tank=mesh(root,new T.CylinderGeometry(.267,.267,.452,36,1,true),glass,s*1.68,Y+.08,0);
+    const tank=mesh(tube,new T.CylinderGeometry(.267,.267,.452,40,1,true),glass);
     tank.renderOrder=4;
-    fill(root,s*1.68,Y+.08,0,.255,.067,18,.21);
+    fill(tube,0,0,0,.255,.067,18,.21);
     for(const sign of [-1,1]){
       ring(pod,rim,0,sign*.204,0,.27,.016);
       cyl(pod,ivory,0,sign*.242,0,.294,.086,.293,12);
       cyl(pod,steel,0,sign*.195,0,.24,.021);
-      ring(pod,lamp,0,sign*.184,0,.19,.012);
+      ring(pod,lamp,0,sign*.179,0,.19,.014);
+      cyl(pod,aqua,0,sign*.18,0,.21,.019);
     }
     for(const x of [-.203,.203])box(pod,blue,x,0,-.181,.052,.48,.05);
-    egg(pod,gold,0,.27,0,.279,.152,.277);
-    box(pod,blue,0,.415,0,.129,.03,.184);
+    egg(pod,gold,0,.27,0,.293,.165,.293);
+    box(pod,blue,0,.423,0,.125,.044,.188);
+    for(let i=0;i<8;i++){
+      const flange=group(pod);flange.rotation.y=i*pi/4;
+      for(const y of [.242,-.236])bolt(flange,0,y,.289,.016);
+    }
+    for(const dir of [-1,1]){
+      const arm=group(pod);arm.rotation.y=dir*.968;
+      box(arm,ivory,0,.276,.261,.158,.157,.088,.015).rotation.x=-.452;
+      box(arm,gold,0,-.25,.25,.152,.103,.119,.014);
+      bolt(arm,0,.283,.316,.023);
+    }
+    const arch=group(pod);arch.rotation.z=pi/2;
+    belt(arch,blue,0,.298,.089,.015,-.19,3.54);
+    arch.position.y=.261;arch.scale.x=.64;
+    const clamp=group(pod,-s*.275,.012,0);clamp.rotation.y=-s*pi/2;
+    box(clamp,gold,0,0,0,.276,.471,.108,.04);
+    box(clamp,ivory,0,.199,0,.284,.154,.106,.017);
+    for(const x of [-.106,.106])bolt(clamp,x,-.176,.062,.025);
     cyl(pod,ivory,0,-.348,0,.298,.15,.22,12);
     box(pod,gold,0,-.36,.218,.268,.24,.153,.029);
     box(pod,rubber,0,-.364,.295,.193,.165,.047);
-    box(pod,ivory,0,-.433,.348,.225,.045,.171).rotation.x=.15;
+    box(pod,ivory,0,-.446,.359,.238,.041,.197).rotation.x=.15;
+    box(pod,steel,0,-.428,.367,.185,.016,.166).rotation.x=.15;
+    for(const dx of [-1,1]){
+      box(pod,gold,.117*dx,-.393,.34,.036,.087,.164).rotation.x=.383;
+      bolt(pod,.112*dx,-.283,.296,.016);
+      box(pod,ivory,.111*dx,-.438,.409,.024,.046,.09).rotation.x=.132;
+    }
     egg(pod,standard(s===1?0xff3883:0x00cce1,.05,.18),0,-.361,.35,.066);
     for(const x of [-.184,.184])bolt(pod,x,.24,.218);
-    const handle=group(pod,s*.257,0,0);
+    const handle=group(pod,s*.246,0,-.094);
     box(handle,gold,0,0,0,.056,.55,.102,.016);
     box(handle,ivory,0,.228,0,.069,.156,.121,.011);
-    const indicator=group(pod,s*.225,-.273,.156);
+    const indicator=group(pod,s*.218,-.285,.192);
     indicator.rotation.y=s*.9;
     light(indicator,0,0,.023,.091,.047);
     light(indicator,0,-.069,.023,.091,.047);
   }
 
   // Pilot hatch and hinged lid.
-  const port=group(body,0,Y+.9,0);
-  cyl(port,blue,0,0,0,.774,.125,.86,56);
-  ring(port,rim,0,.058,0,.758,.033);
+  const port=group(body,0,Y+.90,0);
+  belt(port,rubber,-.075,.85,.042,.034);
+  cyl(port,blue,0,0,0,.789,.151,.893,56);
+  ring(port,rim,0,.075,0,.772,.023);
+  belt(port,rim,.073,.723,.049,.043);
+  belt(port,rubber,.087,.689,.048,.036);
   ring(port,gold,0,.089,0,.67,.023);
   cyl(port,rubber,0,.063,0,.711,.044,.71,56);
   for(let i=0;i<8;i++){
     const bracket=group(port);bracket.rotation.y=i*pi/4;
-    light(bracket,0,-.014,.82,.145,.028);
-    for(const x of [-.13,.13])bolt(bracket,x,0,.812,.016);
+    light(bracket,0,-.014,.849,.149,.032);
+    for(const x of [-.13,.13])bolt(bracket,x,0,.845,.017);
   }
-  const cover=group(port,-.412,.086,-.451);
-  cover.rotation.y=.67;
-  cover.rotation.x=-.14;
-  const lid=group(cover,-.039,.436,-.338);
-  lid.rotation.x=.866+pi;
+  const cover=group(port,-.424,.112,-.465);
+  cover.rotation.y=.34;
+  cover.rotation.x=-.036;
+  const lid=group(cover,-.002,.524,-.318);
+  lid.rotation.x=1.009+pi;
   cyl(lid,gold,0,0,0,.618,.099,.6,48);
   cyl(lid,steel,0,-.052,0,.57,.033,.57,48);
-  ring(lid,ivory,0,-.05,0,.579,.022);
+  cyl(lid,rubber,0,-.067,0,.539,.018,.533,48);
+  cyl(lid,steel,0,-.081,0,.472,.016,.478,36);
+  cyl(lid,rim,0,-.095,0,.183,.021,.194,16);
+  cyl(lid,steel,0,-.109,0,.169,.022,.17,16);
+  for(const z of [-.414,.414]) {
+    const led=group(lid,0,-.105,z);led.rotation.x=pi/2;
+    light(led,0,0,0,.117,.022);
+  }
+  ring(lid,rim,0,-.05,0,.579,.021);
+  for(const a of [-1.32,1.32,pi]){
+    const handle=group(lid);handle.rotation.y=a;
+    box(handle,ivory,0,0,.612,.135,.116,.037);
+    bolt(handle,0,0,.633,.021);
+  }
   cyl(lid,blue,0,.044,0,.523,.061,.551,24);
   ring(lid,rim,0,.073,0,.497,.019);
   cyl(lid,rim,0,.09,0,.33,.041,.39,6);
@@ -290,11 +355,15 @@ export function createBallpit(T) {
   for(let i=0;i<8;i++){
     const g=group(lid);g.rotation.y=i*pi/4;
     cyl(g,steel,0,.054,.559,.034,.025,.034,6);
-    cyl(g,rim,0,-.073,.505,.026,.015,.026,6);
-    box(g,rubber,0,-.076,.31,.009,.012,.401);
+    cyl(g,rim,0,-.083,.511,.022,.022,.022,6);
+    box(g,rubber,0,-.091,.331,.007,.012,.278);
   }
   rod(cover,rim,[-.3,0,0],[.3,0,0],.067);
-  for(const x of [-.21,.21])box(cover,steel,x,.056,0,.081,.197,.126);
+  for(const x of [-.21,.21]){
+    box(cover,steel,x,.056,0,.093,.239,.159);
+    box(cover,rim,x,.097,-.05,.109,.156,.101).rotation.x=-.42;
+    cyl(cover,rubber,x,0,0,.078,.099).rotation.z=pi/2;
+  }
   // Soft occlusion underneath the chassis and at each foot on the plinth.
   const shade=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
@@ -308,15 +377,29 @@ export function createBallpit(T) {
       varying vec2 coord;
       void main(){
         float base=1.-smoothstep(.2,1.8,length(coord));
-        float feet=1.-smoothstep(.06,.32,length(abs(coord)-vec2(1.224)));
-        gl_FragColor=vec4(.051,.039,.096,.52*base+.78*feet);
+        float feet=1.-smoothstep(.16,.42,length(abs(coord)-vec2(1.236)));
+        gl_FragColor=vec4(.051,.039,.096,.68*base+.92*feet);
       }`
   });
-  const floor=new T.CircleGeometry(1.839,64);
+  const floor=new T.CircleGeometry(2.045,80);
   floor.rotateX(-pi/2);
   mesh(root,floor,shade,0,.005,0);
-  makePilot(api,port);
+  // Keep the downloadable pilot separate. Its mesh uses texture maps
+  // and must retain the UVs that the rigid hardware batches can discard.
   batch(T,body);
+  lightSpill(T,root,lights);
+  finish(T,body,visibility,[blue,gold,ivory,rim,steel],[aqua,lamp]);
+  displayBase(T,root,gloss);
+  if(pilot){
+    const mount=group(root,0,port.position.y,0);
+    if(pilot.isObject3D) mount.add(pilot);
+    else {
+      const spare=new T.Group();
+      pilot(api,spare);
+      batch(T,spare);
+      mount.add(spare);
+    }
+  }
 
   let stamp;
   function reset() {
@@ -340,8 +423,8 @@ export function createBallpit(T) {
 // Bake the rigid fittings into one indexed buffer per finish so the
 // hundreds of bolts, trims and light strips don't each need a draw call.
 function batch(T,body) {
-  const finishes=new Map();
   body.updateMatrixWorld(true);
+  const finishes=new Map();
   body.traverse(part=>{
     if(!part.isMesh)return;
     const m=part.material;
