@@ -1,6 +1,5 @@
 // Read the same reviewed maps and automatic additions as Map Picks.
 (() => {
-  if(typeof mapGuide === 'undefined') return;
   const root = document.getElementById('quickMaps');
   const search = document.getElementById('quickSearch');
   const toggle = document.getElementById('quickToggle');
@@ -8,13 +7,66 @@
   const results = document.getElementById('quickResults');
   const filters = menu.querySelector('.quick-filters');
   const roles = root.querySelector('.quick-roles');
-  const maps = new Map(mapGuide.map(map => [map.key, map]));
-  if(typeof mapUpdates !== 'undefined') {
-    for(const map of mapUpdates.newMaps) {
-      if(Object.hasOwn(modeGuide,map.mode) && !maps.has(map.key)) maps.set(map.key,map);
-    }
+  // Keep the picker responsive when the scoring service is waking up or offline.
+  const modeGuide = {"control":["Control"],"escort":["Escort"],"hybrid":["Hybrid"],"push":["Push"],"flashpoint":["Flashpoint"]};
+  const bundled = [
+    ["Aatlis","aatlis","flashpoint","Morocco"],
+    ["Antarctic Peninsula","antarctic-peninsula","control","Antarctica"],
+    ["Blizzard World","blizzard-world","hybrid","United States"],
+    ["Busan","busan","control","South Korea"],
+    ["Circuit Royal","circuit-royal","escort","Monaco"],
+    ["Colosseo","colosseo","push","Italy"],
+    ["Dorado","dorado","escort","Mexico"],
+    ["Eichenwalde","eichenwalde","hybrid","Germany"],
+    ["Esperança","esperanca","push","Portugal"],
+    ["Grímsvötn","grimsvotn","escort","Iceland"],
+    ["Havana","havana","escort","Cuba"],
+    ["Hollywood","hollywood","hybrid","United States"],
+    ["Ilios","ilios","control","Greece"],
+    ["Junkertown","junkertown","escort","Australia"],
+    ["King’s Row","kings-row","hybrid","United Kingdom"],
+    ["Lijiang Tower","lijiang-tower","control","China"],
+    ["Midtown","midtown","hybrid","United States"],
+    ["Nepal","nepal","control","Nepal"],
+    ["Neon Junction","neon-junction","hybrid","Japan"],
+    ["New Junk City","new-junk-city","flashpoint","Australia"],
+    ["New Queen Street","new-queen-street","push","Canada"],
+    ["Numbani","numbani","hybrid","Numbani"],
+    ["Oasis","oasis","control","Iraq"],
+    ["Paraíso","paraiso","hybrid","Brazil"],
+    ["Rialto","rialto","escort","Italy"],
+    ["Route 66","route-66","escort","United States"],
+    ["Runasapi","runasapi","push","Peru"],
+    ["Samoa","samoa","control","Samoa"],
+    ["Shambali Monastery","shambali-monastery","escort","Nepal"],
+    ["Suravasa","suravasa","flashpoint","India"],
+    ["Watchpoint: Gibraltar","watchpoint-gibraltar","escort","Gibraltar"]
+  ];
+  const byName = (a,b) => a.name.localeCompare(b.name,'en');
+  let catalog = bundled.map(([name,key,mode,location,image]) => ({name,key,mode,location,image})).sort(byName);
+  let requested = false;
+  async function refreshMaps() {
+    if(requested) return;
+    requested = true;
+    try {
+      const response = await fetch('https://overwatch-tools-scoring.onrender.com/v1/catalog', {
+        credentials:'omit', redirect:'error', signal:AbortSignal.timeout(90000)
+      });
+      if(!response.ok) throw Error();
+      const {mapGuide} = await response.json();
+      const next = new Map();
+      for(const {name,key,mode,location,image} of mapGuide) {
+        if(typeof name !== 'string' || typeof key !== 'string' || !/^[a-z0-9-]+$/.test(key) ||
+           !Object.hasOwn(modeGuide,mode)) continue;
+        next.set(key,{name,key,mode,location:typeof location === 'string' ? location : '',
+          image:typeof image === 'string' && image.startsWith('https://') ? image : undefined});
+      }
+      if(!next.size) throw Error();
+      catalog = [...next.values()].sort(byName);
+      // Preserve keyboard focus and the user's position in an open list.
+      if(!menu.hidden && !results.contains(document.activeElement) && !results.scrollTop) render();
+    } catch { requested = false; }
   }
-  const catalog = Array.from(maps.values()).sort((a,b) => a.name.localeCompare(b.name,'en'));
   const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   const aliases = {control:'point',escort:'payload',hybrid:'payload capture',push:'robot'};
   let role = window.overwatchNav?.preferredRole || 'support';
@@ -86,6 +138,7 @@
   function open() {
     if(!menu.hidden) return;
     menu.hidden = false;
+    void refreshMaps();
     toggle.setAttribute('aria-expanded','true');
     render();
     fitMenu();
